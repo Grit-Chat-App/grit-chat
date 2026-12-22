@@ -115,10 +115,18 @@ function emit(path, build) {
   return true;
 }
 
+// The iOS source is drawn on a 1024 unit canvas, so the density sets the size of the intermediate
+// raster: 96 gives 1024 pixels and 384 gives 4096, four samples per pixel of the largest slot.
+// It was 1024 (a 10922 pixel raster) until ImageMagick 7.1.2-38 began refusing that with
+// WidthOrHeightExceedsLimit, which turned the CI icon check red with no change to any icon. Keep the
+// raster well inside what a stock install accepts, so the check fails for a stale icon and nothing
+// else. The Android layers sit on a 108 unit canvas and rasterise to 1152 pixels, so they keep 1024.
+const IOS_DENSITY = '384';
+
 /** Flatten to opaque: an iOS app icon with alpha is rejected at submission. */
 function renderIos(px, out) {
   magick([
-    '-density', '1024',
+    '-density', IOS_DENSITY,
     IOS_SRC,
     '-resize', `${px}x${px}`,
     '-background', '#F2A93B',
