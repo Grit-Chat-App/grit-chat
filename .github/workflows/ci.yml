@@ -27,6 +27,22 @@ permissions:
   contents: read
 
 jobs:
+  android-kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v6.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Materialize the vendored Hop Android repository
+        run: bash scripts/fetch-android-hop-maven.sh
+      - name: Compile Android Kotlin
+        working-directory: android
+        run: ./gradlew :app:compileDebugKotlin
+
   build-typecheck-test:
     # macos-26 is the current GA Apple Silicon (arm64) macOS runner image
     # (GA February 2026). Chosen because the Hop SDK arrives as a binary
