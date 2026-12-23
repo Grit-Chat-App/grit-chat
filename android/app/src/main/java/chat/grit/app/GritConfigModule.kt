@@ -31,6 +31,7 @@ class GritConfigModule(reactContext: ReactApplicationContext) :
     mapOf(
       "relayUrl" to relayUrl(),
       "launchArguments" to launchArguments(),
+      "targetSdkVersion" to reactApplicationContext.applicationInfo.targetSdkVersion,
       // Baked by app/build.gradle from git. versionName and versionCode are frozen at 1.0 and 1,
       // so these are the only things that distinguish one APK from another.
       "buildSha" to BuildConfig.GRIT_BUILD_SHA,

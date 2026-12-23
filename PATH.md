@@ -21,6 +21,29 @@ npx tsc --noEmit && npx jest
 npx detox test --configuration ios.sim.debug -- --profile full
 ```
 
+## Radios, and the launch flags that pick a path
+
+Bluetooth and the local network are off until a person switches them on from the identity screen,
+and the choice is remembered across launches. On Android the app asks for the permissions a radio
+needs at that moment, and a refusal leaves it off.
+
+- `--grit-transport relay|ble|lan` picks one path for a proof launch. `relay` dials the relay and
+  keeps both radios off. `ble` or `lan` turns on that radio only and does not dial the relay. The
+  choice is not remembered. An unknown value writes a failed `grit-proof.json`.
+- Without the flag the app runs as the person left it, and a proof run is judged as a relay run.
+- `--grit-channel-join <address>/<path>` joins a host's channel, waits for the host's post and
+  publishes a reply. It writes `grit-channel-proof.json` with `side: "join"`.
+- `--grit-channel-envelope` adds two typed envelopes to a host or join run: the host sends them and
+  the joiner sends them back.
+
+`grit-proof.json` records `transport` and the state of all four paths in `bearers`. A relay run
+passes on two hops with no radio link live. A `ble` or `lan` run passes on one hop with only that
+radio active. `grit-channel-proof.json` records `side`, `bearers` and, when asked for,
+`envelopes.sent` and `envelopes.echoed`.
+
+None of this has run on a handset yet. The unit suite covers the flag parsing, the verdict, and the
+order and memory of the switches against a fake node.
+
 ## The app identifier, and why the recorded commands below still say the old one
 
 The bundle identifier is **`chat.grit.app`** on both platforms, chosen by Jason as the reverse DNS

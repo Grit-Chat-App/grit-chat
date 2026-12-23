@@ -6,7 +6,8 @@
 //   - send reports what the core said, including "not delivered", and never invents a confirmation
 //   - an unconfigured relay is a state, never a default endpoint
 
-import {GritSeam, SendError, resolveRelayUrl} from '../src/hop/seam';
+import {GritSeam, SendError, resolveRelayUrl, BearerStates} from '../src/hop/seam';
+import {PermissionsAndroid, Platform} from 'react-native';
 import {IdentityStore, KeychainLike} from '../src/hop/identityStore';
 import {memoryKv} from '../src/store/kv';
 
@@ -30,11 +31,29 @@ class FakeNode {
   pumpInterval = 0;
   closed = false;
   prekeyPublished = false;
+  bearerHandler: ((snapshot: {revision: number; states: BearerStates}) => void) | null = null;
+  bearers: BearerStates = {ble: 'disabled', lan: 'disabled', relay: 'disabled', lora: 'disabled'};
+  bearerRevision = 0;
+  /** Radios the host refuses to switch on, as Android does once a permission is taken back. */
+  refusedRadios = new Set<string>();
+  radioCalls: {bearer: string; enabled: boolean; pumpStarted: boolean}[] = [];
+  async bearerSnapshot() { return {revision: this.bearerRevision, states: this.bearers}; }
+  onBearerState(cb: (snapshot: {revision: number; states: BearerStates}) => void) {
+    this.bearerHandler = cb;
+    return {remove() {}};
+  }
+  async setBearerEnabled(bearer: 'ble' | 'lan', enabled: boolean) {
+    this.radioCalls.push({bearer, enabled, pumpStarted: this.started});
+    if (enabled && this.refusedRadios.has(bearer)) {
+      throw new Error(`${bearer} needs a permission`);
+    }
+    this.bearers = {...this.bearers, [bearer]: enabled ? 'enabled' : 'disabled'};
+    return {revision: ++this.bearerRevision, states: this.bearers};
+  }
   accepted: string[] = [];
   sent: {to: string; body: string; requestAck: boolean}[] = [];
   linkUps: {link: number; role: string}[] = [];
   messageHandler: ((m: unknown) => void | Promise<void>) | null = null;
-  radioCalls: {bearer: string; enabled: boolean; pumpStarted: boolean}[] = [];
   private statusReads = 0;
 
   constructor(private readonly options: FakeNodeOptions = {}) {}
@@ -53,9 +72,6 @@ class FakeNode {
     return true;
   }
   async setName(): Promise<void> {}
-  async setBearerEnabled(bearer: string, enabled: boolean): Promise<void> {
-    this.radioCalls.push({bearer, enabled, pumpStarted: this.started});
-  }
   async send(opts: {to: string; body: string; requestAck?: boolean}): Promise<Uint8Array | null> {
     this.sent.push({to: opts.to, body: opts.body, requestAck: opts.requestAck === true});
     return this.options.sendReturnsNull === true ? null : new Uint8Array([9, 9, 9]);
@@ -223,6 +239,93 @@ function deps(node: FakeNode, chain: KeychainLike, relayUrl: string | null = nul
     statusPollTries: 3,
   };
 }
+
+describe('radio bearer lifecycle', () => {
+  it('publishes the prekey once each time a radio gains a link', async () => {
+    const node = new FakeNode();
+    const publish = jest.spyOn(node, 'publishPrekey');
+    const seam = await GritSeam.start(deps(node, keychain(null)));
+    const linked = {...node.bearers, ble: 'active'} as BearerStates;
+    const report = (states: BearerStates) => node.bearerHandler?.({revision: ++node.bearerRevision, states});
+    report(linked);
+    report(linked);
+    expect(publish).toHaveBeenCalledTimes(1);
+    report(node.bearers);
+    // Both radios gaining a link in one snapshot is still one publish.
+    report({...linked, lan: 'active'} as BearerStates);
+    expect(publish).toHaveBeenCalledTimes(2);
+    await seam.close();
+  });
+
+  it('turns a remembered radio back on before the pump starts and leaves the other off', async () => {
+    const node = new FakeNode();
+    const kv = memoryKv({'grit.radio.ble.v1': 'on'});
+    const seam = await GritSeam.start({...deps(node, keychain(null)), kv});
+    expect(node.radioCalls).toEqual([
+      {bearer: 'ble', enabled: true, pumpStarted: false},
+      {bearer: 'lan', enabled: false, pumpStarted: false},
+    ]);
+    expect(seam.bearerStates()).toMatchObject({ble: 'enabled', lan: 'disabled'});
+    await seam.close();
+  });
+
+  it('drops a remembered radio the host no longer allows', async () => {
+    const node = new FakeNode();
+    node.refusedRadios.add('ble');
+    const kv = memoryKv({'grit.radio.ble.v1': 'on'});
+    const seam = await GritSeam.start({...deps(node, keychain(null)), kv});
+    expect(seam.bearerStates().ble).toBe('disabled');
+    expect(await kv.getItem('grit.radio.ble.v1')).toBe('off');
+    await seam.close();
+  });
+
+  it('starts a proof launch on one radio with both off and the relay not dialed', async () => {
+    const node = new FakeNode();
+    const kv = memoryKv({'grit.radio.ble.v1': 'on', 'grit.radio.lan.v1': 'on'});
+    const seam = await GritSeam.start({...deps(node, keychain(null), 'ws://relay.example'), kv, transport: 'lan'});
+    expect(node.radioCalls.map((call) => call.enabled)).toEqual([false, false]);
+    expect(seam.relayUrl()).toBeNull();
+    expect(seam.bearerStates().relay).toBe('disabled');
+    await seam.close();
+  });
+
+  it('remembers a switch for the next launch, but not one a proof launch made', async () => {
+    const node = new FakeNode();
+    const kv = memoryKv();
+    const seam = await GritSeam.start({...deps(node, keychain(null)), kv});
+    await seam.setRadioEnabled('lan', true, false);
+    expect(await kv.getItem('grit.radio.lan.v1')).toBeNull();
+    await seam.setRadioEnabled('lan', true);
+    expect(await kv.getItem('grit.radio.lan.v1')).toBe('on');
+    await seam.setRadioEnabled('lan', false);
+    expect(await kv.getItem('grit.radio.lan.v1')).toBe('off');
+    await seam.close();
+  });
+
+  it('requests permissions before enabling and never enables after refusal', async () => {
+    const os = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
+    const version = Object.getOwnPropertyDescriptor(Platform, 'Version')!;
+    Object.defineProperty(Platform, 'OS', {configurable: true, value: 'android'});
+    Object.defineProperty(Platform, 'Version', {configurable: true, value: 31});
+    const request = jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+    try {
+      const node = new FakeNode();
+      const seam = await GritSeam.start(deps(node, keychain(null)));
+      const enable = jest.spyOn(node, 'setBearerEnabled');
+      await seam.setRadioEnabled('ble', true);
+      expect(request).toHaveBeenCalledTimes(3);
+      expect(request.mock.invocationCallOrder[2]).toBeLessThan(enable.mock.invocationCallOrder[0]);
+      request.mockResolvedValueOnce(PermissionsAndroid.RESULTS.DENIED);
+      await expect(seam.setRadioEnabled('ble', true)).rejects.toThrow('BLUETOOTH_SCAN');
+      expect(enable).toHaveBeenCalledTimes(1);
+      await seam.close();
+    } finally {
+      request.mockRestore();
+      Object.defineProperty(Platform, 'OS', os);
+      Object.defineProperty(Platform, 'Version', version);
+    }
+  });
+});
 
 describe('starting the node', () => {
   it('persists a minted identity, defers the prekey until a link exists, starts the pump', async () => {

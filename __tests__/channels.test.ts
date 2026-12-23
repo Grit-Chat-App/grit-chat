@@ -18,7 +18,11 @@ const PEER = 'DwDmNvpnaZa95JLeHXbVBd5RUgUJWJkE2WB4RZKbRBv2';
 class ChannelFakeNode {
   started = false;
   closed = false;
-  async setBearerEnabled(): Promise<void> {}
+  async bearerSnapshot() {
+    return {revision: 0, states: {ble: 'disabled', lan: 'disabled', relay: 'disabled', lora: 'disabled'}};
+  }
+  onBearerState() { return {remove() {}}; }
+  async setBearerEnabled() { return this.bearerSnapshot(); }
   registerReturns: Uint8Array | null = new Uint8Array(0);
   subscribeReturns: Uint8Array | null = new Uint8Array(32);
   publishReturns: Uint8Array | null = new Uint8Array(32).fill(7);

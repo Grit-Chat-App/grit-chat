@@ -22,6 +22,23 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <!-- Bluetooth and the local network, for the two radio bearers in @hop-mesh/react-native. That
+         package's own manifest declares the same set; it is written out here too so this file
+         shows everything the app can ask for. Nothing here is asked for until a person switches a
+         radio on (setRadioEnabled in src/hop/seam.ts). The scan permission is neverForLocation:
+         Bluetooth here finds peers, never a position. Below API 31 scanning is gated by the
+         location permission above instead. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
     <!-- No storage or media-read permission. Sending a photo goes through launchImageLibrary()
          from react-native-image-picker 8, which builds its intent with the AndroidX photo picker
          (PickVisualMedia in ImagePickerModuleImpl.java). That returns a URI the user picked, with a
