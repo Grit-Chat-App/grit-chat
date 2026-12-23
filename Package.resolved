@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/hopmesh/hop-sdk-apple",
       "state" : {
-        "revision" : "90c87cdf64521f5afe64a989f34348c777a047cd",
-        "version" : "0.0.4"
+        "revision" : "d48fd29e6cd24a3c30765967957e0f4d300aee15",
+        "version" : "0.0.5"
       }
     }
   ],

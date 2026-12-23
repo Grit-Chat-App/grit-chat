@@ -189,7 +189,7 @@ was met, not instead of it.
 ### The Hop Android artifact
 
 The recorded Android results used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`. The current
-app uses `@hop-mesh/react-native` 0.0.4 from the hopmesh/hop GitHub release. The existing handset
+app uses `@hop-mesh/react-native` 0.0.5 from the hopmesh/hop GitHub release. The existing handset
 results do not establish behavior on that published package.
 
 ### Two Android parity defects, found by looking at the screen
@@ -436,6 +436,46 @@ not run. The linked, refused, switching and still starting states were drawn on 
 from stand-in data. The full profile now holds nineteen scenarios and one hundred sixteen steps,
 counted by a dry run.
 
+### 2026-12-23: the suite on the published 0.0.5 packages
+
+The app on `@hop-mesh/react-native` 0.0.5, `grit-relay-node` on `hop-sdk-apple` 0.0.5 and a relay
+built from sources identical to the hop `v0.0.5` tag's, on the same simulator, run headless:
+
+```
+npx detox test --configuration ios.sim.debug --headless -- --profile unattended
+18 scenarios (1 failed, 17 passed)
+109 steps (1 failed, 108 passed)
+```
+
+The one that failed is "Refused location permission is said plainly". It does not reach the Hop
+packages. Where the refusal text was expected, the note read
+`No location available (Unable to fetch location within 10s.). Nothing was sent.` Run by itself
+afterwards, it failed the same way.
+
+The cause is in this app, and it was there on 0.0.4. `readOneFix` gives a read ten seconds from the
+tap, and that count keeps running while the system's permission prompt is up. The test answers the
+prompt through the system alert driver, which is slow. The simulator's location daemon logs when
+the prompt went up and when it was answered:
+
+| Run, by its start in UTC | Packages | Prompt up for | Result |
+| --- | --- | --- | --- |
+| 14:26, full | 0.0.4 | 8.0 s | passed |
+| 15:22, full | 0.0.4 | 8.1 s | passed |
+| 16:36, full, the run in this record | 0.0.5 | 10.8 s | failed |
+| 17:12, the scenario by itself | 0.0.5 | 16.9 s | failed |
+
+The two runs that failed came after the Mac was restarted, while it was busy with other work (load
+average 17 to 41). One more run made the test wait twelve seconds before it answered: the prompt
+was up for 21.0 s, and the same build showed the same text.
+
+So the scenario passes only when the test answers within ten seconds, and the two runs that passed
+left it two seconds. For a person it means this: someone who takes more than ten seconds over the
+first location prompt is shown the "no location" text while the prompt is still up. Holding the
+count until the prompt is answered needs the permission state from native code, which this app
+does not read. That is not part of this change.
+
+This is a simulator result. No handset has run the 0.0.5 packages.
+
 ## Location on a simulator: what cannot be proven, and the evidence
 
 The GPS READ cannot be driven on this simulator. CoreLocation never delivers a fix to the app
@@ -548,7 +588,7 @@ duration back on the bubble, with evidence. Not before.
 ## Rung 1c, channels (hps://): passed, both directions
 
 Channels reached React Native in hop PR #62 (C ABI 5 to 6). This recorded run used development
-artifacts from hop main `54a2e82`. The current dependency is the 0.0.4 React Native package from
+artifacts from hop main `54a2e82`. The current dependency is the 0.0.5 React Native package from
 the hopmesh/hop GitHub release; this run does not verify that package.
 
 The command:
@@ -782,19 +822,17 @@ you to run `burnchat-smoke` again; if a message needs proving, this ladder is th
 
 ## What the proven paths do not prove
 
-- **Radio discovery.** No Bluetooth, no LAN bearer. Every packet, simulator and handset alike,
-  went through the relay.
+- **Radio discovery.** No proven run used Bluetooth or the local network. Every packet, simulator
+  and handset alike, went through the relay.
 
-- **The production `wss://` fleet.** The relay here is local, and the fleet is off. The bundle
-  version fix (hop PR #64) means current-main relays accept this app's v14 bundles, so the fleet
-  is no longer a version-compatibility question, but it has not been dialed.
+- **The hosted relay.** The relay in these runs is local. The app has not dialed the hosted one.
 - **A delivery duration.** `forwardMs` in this setup is not a transit time. See the section
   above. The hop count is the proven number.
 - **Channel moderation.** The round trip is proven (rung 1c on the simulator, rung 2 on the
   handset); invites, approval and revocation are wired in the seam and unexercised beyond the
   suite's scenarios, and no moderation UI exists.
-- **The published 0.0.4 packages.** These recorded channel runs used earlier development artifacts,
-  not the current release.
+- **The published packages.** These recorded channel runs used earlier development artifacts, not
+  the current release.
 
 One rule for anyone re-running the ladder: **the Detox suite and a staged device relay must never
 hold port 18765 at the same time.** A relay left up during a suite run fails every relay scenario
@@ -822,7 +860,6 @@ are stored in the private evidence record at
 ### Limits
 
 When these results were recorded, the React Native SDK exported a relay pool and no mobile BLE or
-LAN bearer. The published 0.0.4 package ships both (`setBearerEnabled`). The app does not call it
-yet, so `src/hop/relayBearer.ts` is still the only transport the app uses, and radio discovery
-cannot be claimed until the app turns a bearer on and a handset proves it. These results do not
-verify the published 0.0.4 packages.
+LAN bearer. The published package ships both (`setBearerEnabled`), and the app turns each on only
+when a person switches it on from the identity screen. Radio discovery cannot be claimed until a
+handset proves it. These results do not verify the published packages.

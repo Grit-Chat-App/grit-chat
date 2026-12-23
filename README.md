@@ -35,16 +35,18 @@ operator evidence record.
 
 ## Limits
 
-This result was carried over a relay. The 0.0.4 package ships Bluetooth and local network bearers
+This result was carried over a relay. The 0.0.5 package ships Bluetooth and local network bearers
 (`setBearerEnabled`) and starts them on its own wherever the host already allows it. The app keeps
 both off until a person switches one on from the identity screen. Neither has carried a message
 between two handsets yet, so radio discovery and direct local transport remain unproven. The
 production relay fleet remains unproven. The Pixel receipt screen was read from physical hardware;
 no physical iPhone screenshot was captured.
 
-The recorded channel and direct message results predate the published 0.0.4 packages. On those
-packages the simulator suite passes without its voice note scenario (18 scenarios, recorded in
-`PATH.md`). They have not yet been verified on physical handsets.
+The recorded channel and direct message results predate the published packages. On the 0.0.5
+packages 17 of the simulator suite's 18 scenarios passed; the suite ran without its voice note
+scenario. The one that failed is the refused location prompt, which does not use the packages:
+the test answered the prompt after the app's ten second limit. `PATH.md` has the measurements.
+The packages have not yet been verified on physical handsets.
 
 ## Working path
 
@@ -62,9 +64,9 @@ needs a simulator and a live relay and runs locally, per `PATH.md`.
 
 ## The dependency seam, and how it is meant to change
 
-The seam uses `@hop-mesh/react-native` 0.0.4 installed from the
-[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.4). The Swift
-harness uses `hop-sdk-apple` 0.0.4.
+The seam uses `@hop-mesh/react-native` 0.0.5 installed from the
+[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.5). The Swift
+harness uses `hop-sdk-apple` 0.0.5.
 
 ## Licence
 

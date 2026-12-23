@@ -22,7 +22,7 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@hop-mesh/react-native": "https://github.com/hopmesh/hop/releases/download/v0.0.4/hop-mesh-react-native-0.0.4.tgz",
+    "@hop-mesh/react-native": "https://github.com/hopmesh/hop/releases/download/v0.0.5/hop-mesh-react-native-0.0.5.tgz",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
     "@react-native-community/geolocation": "^3.4.0",
