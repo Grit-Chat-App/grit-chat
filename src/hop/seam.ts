@@ -28,6 +28,7 @@ import {
   HopBearerSnapshot,
   HopBearerState,
   HpsEnvelope,
+  bytesToUtf8,
   encodeHpsEnvelopes,
   fromBase64,
   toBase64,
@@ -35,8 +36,6 @@ import {
 import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
 
 import {SeamTopic} from '../store/channels';
-// NOT the SDK's bytesToUtf8: that one calls TextDecoder, which Hermes does not have. See utf8.ts.
-import {utf8Decode} from './utf8';
 import {KeyValueStore} from '../store/kv';
 import {IdentityStore} from './identityStore';
 import {RelayLink, RelayState, connectRelay} from './relayBearer';
@@ -350,7 +349,7 @@ export class GritSeam {
         const inbound: SeamInbound = {
           id: toBase64(m.id),
           from: m.from,
-          body: media ? '' : utf8Decode(m.body),
+          body: media ? '' : bytesToUtf8(m.body),
           contentType,
           bodyBytes: m.body,
           hops: m.hops,
@@ -382,7 +381,7 @@ export class GritSeam {
           id: toBase64(m.id),
           path: m.path,
           sender: m.sender,
-          body: utf8Decode(m.body),
+          body: bytesToUtf8(m.body),
           bodyBytes: m.body,
           at: Date.now(),
         };
