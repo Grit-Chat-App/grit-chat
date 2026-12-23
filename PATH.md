@@ -253,9 +253,10 @@ field name.
 **Cause:** a throw inside an inbound handler. The handler is what ACCEPTS an inbox item or an hps
 publication, so a throw means the item is never accepted, the core redelivers it on the next poll,
 and the loop repeats forever while the UI shows an empty conversation. Hermes has no `TextDecoder`,
-which is why the SDK's `bytesToUtf8` threw there; `src/hop/utf8.ts` owns that decode now and never
-throws. It cost most of a session and read exactly like a transport fault, so suspect the handler
-before the relay.
+which is why the SDK's `bytesToUtf8` threw there. Since hop 0.0.4 the SDK decodes without any
+platform global and never throws, the seam calls it directly, and `__tests__/utf8.test.ts` runs it
+with `TextDecoder` removed. It cost most of a session and read exactly like a transport fault, so
+suspect the handler before the relay.
 
 ## The failure that used to block current relays, now fixed upstream
 
@@ -645,13 +646,14 @@ host to retain a member and publishes again, and that second post is the one del
 
 ### Three defects in THIS repo found while chasing that, all fixed
 
-- **Inbound decoding threw on Hermes.** The SDK's `bytesToUtf8` is `new TextDecoder().decode(...)`,
+- **Inbound decoding threw on Hermes.** The SDK's `bytesToUtf8` was `new TextDecoder().decode(...)`,
   and Hermes has no `TextDecoder`. That threw inside the inbound handlers, which are what accept an
   item, so EVERY inbound message and channel publication died before the store saw it, the core
   never got its accept, and the item was redelivered every pump tick: `ReferenceError: Property
   'TextDecoder' doesn't exist` repeating every 250ms while the app looked like it was simply
-  receiving nothing. `src/hop/utf8.ts` now owns the decode and never throws. This was the entire
-  reason the inbound half of the channel looked broken.
+  receiving nothing. Grit carried its own decoder in `src/hop/utf8.ts` until hop 0.0.4 shipped one
+  that needs no `TextDecoder`; the seam now calls the SDK's. This was the entire reason the inbound
+  half of the channel looked broken.
 - **Relay redial had no backoff.** Every attempt reset the counter, so a failed connect was retried
   immediately, forever: measured 162 connections to a local relay in under two minutes, and that
   storm dropped OTHER clients' connections to the same relay within about 300ms of their

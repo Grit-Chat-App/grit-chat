@@ -1,18 +1,35 @@
-// The UTF-8 decoder that replaced the SDK's TextDecoder call. It runs on every inbound message and
+// What Grit needs from the SDK's UTF-8 decoder. The seam calls it on every inbound message and
 // every channel publication, inside the handler that decides whether an item is accepted, so a
-// throw here stalls the whole inbox: that is exactly the failure it exists to prevent (Hermes has
-// no TextDecoder, and the ReferenceError repeated every pump tick while the app looked idle).
+// throw there stalls the whole inbox. That happened once: the SDK's bytesToUtf8 called
+// TextDecoder, Hermes has none, and the ReferenceError repeated every pump tick while the app
+// looked idle. Grit carried its own decoder until hop 0.0.4 shipped one that needs no platform
+// global. These cases hold the SDK to that, including a run with TextDecoder removed, because
+// jest's runtime has one and Hermes does not.
 //
 // Fixtures are literal byte sequences rather than an encoder call: the bytes ARE the contract a
 // peer puts on the wire, and writing them out means the test cannot drift with a platform global.
 
-import {utf8Decode} from '../src/hop/utf8';
+import {bytesToUtf8 as utf8Decode} from '@hop-mesh/react-native';
 
 function bytes(...values: number[]): Uint8Array {
   return new Uint8Array(values);
 }
 
-describe('utf8Decode', () => {
+describe('the SDK decoder the seam uses for inbound bodies', () => {
+  it('decodes without TextDecoder or TextEncoder, which Hermes does not provide', () => {
+    const scope = globalThis as {TextDecoder?: unknown; TextEncoder?: unknown};
+    const saved = {decoder: scope.TextDecoder, encoder: scope.TextEncoder};
+    delete scope.TextDecoder;
+    delete scope.TextEncoder;
+    try {
+      expect(utf8Decode(bytes(0x63, 0x61, 0x66, 0xc3, 0xa9, 0x20, 0xf0, 0x9f, 0x94, 0xa5))).toBe('café 🔥');
+      expect(utf8Decode(bytes(0x61, 0xff, 0x62))).toBe('a\uFFFDb');
+    } finally {
+      scope.TextDecoder = saved.decoder;
+      scope.TextEncoder = saved.encoder;
+    }
+  });
+
   it('round trips plain ASCII', () => {
     expect(utf8Decode(bytes(0x67, 0x6d, 0x20, 0x61, 0x6c, 0x6c))).toBe('gm all');
   });
