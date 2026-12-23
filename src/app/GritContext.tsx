@@ -7,15 +7,15 @@
 // store, the app says so on a screen instead of running in a state where every contact silently
 // stops being able to reach this device on the next launch.
 
-import React, {createContext, useContext, useEffect, useState} from 'react';
+import React, {createContext, useContext, useEffect, useMemo, useState} from 'react';
 import RNFS from 'react-native-fs';
 
-import {AppConfig, readConfig} from '../config';
+import {AppConfig, ProofTransport, readConfig} from '../config';
 import {IdentityStore} from '../hop/identityStore';
 import {platformKeychain} from '../hop/platformKeychain';
-import {ChannelProofTrace, channelProofSummary, runChannelProof} from '../hop/channelProof';
+import {channelProofSummary, runChannelJoin, runChannelProof} from '../hop/channelProof';
 import {ProofTrace, proofSummary, runProof} from '../hop/proofRun';
-import {GritSeam, sdkFactory} from '../hop/seam';
+import {BearerStates, GritSeam, RadioBearer, sdkFactory} from '../hop/seam';
 import {RelayState} from '../hop/relayBearer';
 import {ChannelStore} from '../store/channels';
 import {isMedia} from '../hop/media';
@@ -39,6 +39,17 @@ export interface GritValue {
   profiles?: ProfileStore;
   /** One line describing the last proof run, when one was asked for at launch. */
   lastProof?: string;
+  /**
+   * Each path's state once the node is running: `disabled` (off), `enabled` (on, no peer linked
+   * yet) or `active` (carrying a secured link). `ble` and `lan` are the two the person can switch.
+   */
+  bearers?: BearerStates;
+  /**
+   * Switch Bluetooth or the local network on or off and remember the choice. Rejects with a
+   * RadioError when the radio could not be switched on, for example when Android refused a
+   * permission; the radio is then still off.
+   */
+  setRadioEnabled?: (bearer: RadioBearer, enabled: boolean) => Promise<void>;
 }
 
 const EMPTY_CONFIG: AppConfig = {
@@ -50,6 +61,10 @@ const EMPTY_CONFIG: AppConfig = {
   chatPeer: null,
   channelPath: null,
   channelProofPath: null,
+  transport: null,
+  transportError: null,
+  channelJoin: null,
+  channelEnvelope: false,
   proofProfileFixture: null,
   proofBuild: false,
   resetStore: false,
@@ -114,7 +129,17 @@ async function boot(): Promise<{
     kv: asyncStorageKv,
     documentsPath: RNFS.DocumentDirectoryPath,
     relayUrl: config.relayUrl,
+    transport: config.transport,
   });
+
+  if (config.transport === 'ble' || config.transport === 'lan') {
+    try {
+      // Not remembered: a proof launch must not change what the person chose.
+      await seam.setRadioEnabled(config.transport, true, false);
+    } catch (e) {
+      config.transportError = String(e);
+    }
+  }
 
   // A direct inbox item is acknowledged only after this handler has durably classified it. Profile
   // cards are control payloads, never message bubbles or notification previews.
@@ -191,6 +216,12 @@ async function boot(): Promise<{
 
 export function GritProvider({children}: {children: React.ReactNode}): React.JSX.Element {
   const [value, setValue] = useState<GritValue>({status: 'starting', config: EMPTY_CONFIG});
+  const [bearers, setBearers] = useState<BearerStates | undefined>();
+  useEffect(() => {
+    if (value.seam == null) return;
+    setBearers(value.seam.bearerStates());
+    return value.seam.onBearerState(setBearers);
+  }, [value.seam]);
 
   useEffect(() => {
     let live = true;
@@ -205,12 +236,14 @@ export function GritProvider({children}: {children: React.ReactNode}): React.JSX
         // A proof run is asked for by launch argument, so a run can be driven from a command line
         // without tapping the screen. It sends through the ordinary product path, so the message
         // shows up in its conversation like any other.
-        if (config.proofPeer != null && !proofRan) {
+        if ((config.proofPeer != null || config.transportError != null) && !proofRan) {
           proofRan = true;
           // The send is useless until the relay link is carrying and the prekey has been
           // published over it. Wait for that, rather than firing into a link that is still
           // shaking hands and reporting relayed=0 forever.
-          await waitForRelayReady(seam);
+          if (config.transportError == null) {
+            await waitForTransportReady(seam, config.transport ?? 'relay');
+          }
           const trace: ProofTrace | null = await runProof(seam, store, config);
           if (live && trace != null) {
             setValue({
@@ -228,10 +261,12 @@ export function GritProvider({children}: {children: React.ReactNode}): React.JSX
         // Channel proof, same rule: driven by launch argument, through the ordinary product
         // path (create via the seam, publish into the store), so what it proves is what the
         // UI shows.
-        if (config.channelProofPath != null && !channelProofRan) {
+        if ((config.channelProofPath != null || config.channelJoin != null) && !channelProofRan) {
           channelProofRan = true;
-          await waitForRelayReady(seam);
-          const trace = await runChannelProof(seam, channels, config.channelProofPath, asyncStorageKv);
+          await waitForTransportReady(seam, config.transport ?? 'relay');
+          const trace = config.channelJoin != null
+            ? await runChannelJoin(seam, config.channelJoin, asyncStorageKv, config.channelEnvelope)
+            : await runChannelProof(seam, channels, config.channelProofPath!, asyncStorageKv, config.channelEnvelope);
           if (live && trace != null) {
             setValue({
               status: 'ready',
@@ -255,7 +290,19 @@ export function GritProvider({children}: {children: React.ReactNode}): React.JSX
     };
   }, []);
 
-  return <GritContext.Provider value={value}>{children}</GritContext.Provider>;
+  // One object per change of its parts. A fresh object on every render would re-render every
+  // consumer of the context each time this provider renders.
+  const provided = useMemo<GritValue>(() => {
+    const seam = value.seam;
+    return {
+      ...value,
+      bearers,
+      setRadioEnabled:
+        seam == null ? undefined : (bearer, enabled) => seam.setRadioEnabled(bearer, enabled),
+    };
+  }, [value, bearers]);
+
+  return <GritContext.Provider value={provided}>{children}</GritContext.Provider>;
 }
 
 export function useGrit(): GritValue {
@@ -356,15 +403,21 @@ export function useChannelsVersion(): number {
   return version;
 }
 
-function waitForRelayReady(seam: GritSeam): Promise<void> {
-  if (seam.relayState().state === 'up' && seam.prekeyPublished) {
+// A relay dial settles within seconds. A radio link first has to find the other phone, so it gets
+// longer before the run goes ahead regardless and reports what it found.
+const RELAY_READY_MS = 15_000;
+const RADIO_READY_MS = 60_000;
+
+function waitForTransportReady(seam: GritSeam, transport: ProofTransport): Promise<void> {
+  const ready = () => seam.bearerStates()[transport] === 'active' && seam.prekeyPublished;
+  const limit = transport === 'relay' ? RELAY_READY_MS : RADIO_READY_MS;
+  if (ready()) {
     return Promise.resolve();
   }
   const {promise, resolve} = Promise.withResolvers<void>();
   const started = Date.now();
   const tick = setInterval(() => {
-    const ready = seam.relayState().state === 'up' && seam.prekeyPublished;
-    if (ready || Date.now() - started > 15_000) {
+    if (ready() || Date.now() - started > limit) {
       clearInterval(tick);
       resolve();
     }

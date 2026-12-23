@@ -1,5 +1,6 @@
 // The CHANNEL proof run: one real hps:// publication from THIS app's node to a second,
-// independent Hop node through a running relay, and a real publication back.
+// independent Hop node, and a real publication back. The host side creates the channel
+// (runChannelProof); a second handset can be the member that joins and answers (runChannelJoin).
 //
 // It uses the ORDINARY product path end to end: the channel is created through the seam, the
 // post is published through the seam into the channel store, and the reply lands through the
@@ -7,17 +8,28 @@
 // triggered by a launch argument and writes its trace to a file.
 //
 // What it proves: a channel message is a single content-key-encrypted publication flooded once,
-// and two independent nodes exchange one over a relay with the writer verified.
-// What it does not prove: moderation (invites, approval, rekey/revocation), and any radio path.
+// and two independent nodes exchange one with the writer verified. The trace records which paths
+// were live (`bearers`), so a run over the relay and a run over a radio read differently.
+// What it does not prove: moderation (invites, approval, rekey/revocation).
 
+import {decodeHpsEnvelopes} from '@hop-mesh/react-native';
 import RNFS from 'react-native-fs';
 
 import {ChannelStore} from '../store/channels';
 import {KeyValueStore} from '../store/kv';
-import {SeamChannelMessage, GritSeam} from './seam';
+import {BearerStates, SeamChannelMessage, GritSeam} from './seam';
 
 export interface ChannelProofTrace {
   ok: boolean;
+  /** Which end wrote this trace: the device that created the channel, or the one that joined it. */
+  side?: 'host' | 'join';
+  /**
+   * Present when the run was asked for typed envelopes. The host sends two and lists the types it
+   * got back with the same values; the joiner lists the types it received and sent back.
+   */
+  envelopes?: {sent: string[]; echoed: string[]};
+  /** Each path's state when the trace was written: disabled, enabled, or active. */
+  bearers: BearerStates;
   selfAddress: string;
   path: string;
   nonce: string;
@@ -59,13 +71,17 @@ export interface ChannelProofTrace {
 export const CHANNEL_PROOF_FILENAME = 'grit-channel-proof.json';
 
 const PROVES =
-  'A channel message left this device as one content-key-encrypted publication, crossed a ' +
-  'running hop-relay as sealed bytes the relay cannot read, reached a second independent Hop ' +
-  'node subscribed to the channel, and that node published back through the same path, with the ' +
-  'writer verified by the channel keys.';
+  'A channel message left this device as one content-key-encrypted publication, reached a second ' +
+  'independent Hop node that had joined the channel, and that node published back, with the ' +
+  'writer verified by the channel keys. `bearers` records which paths were live.';
 const DOES_NOT_PROVE =
-  'Moderation: invites, request approval, and revocation (hpsRekey) are not exercised. Nor any ' +
-  'radio bearer: both nodes spoke through the relay. The second node is a command line process.';
+  'Moderation: invites, request approval, and revocation (hpsRekey) are not exercised. Nor what ' +
+  'the second node runs on: nothing in this trace identifies its hardware.';
+const JOIN_PROVES =
+  'This device joined the host channel, received a post from the host, and published a reply.';
+const JOIN_DOES_NOT_PROVE =
+  'That the host received the reply. A publication id is a receipt from this node, not a delivery ' +
+  'confirmation; the host trace shows whether the reply arrived.';
 
 // The peer needs to subscribe, receive the flooded publication, and publish back. A relay hop
 // measured about a second; this window is generous without being a hang.
@@ -91,6 +107,7 @@ export async function runChannelProof(
   channels: ChannelStore,
   path: string,
   kv?: KeyValueStore,
+  withEnvelopes = false,
 ): Promise<ChannelProofTrace> {
   // Phase markers exist because a filesystem trace alone cannot tell you WHERE a run stopped: the
   // first attempt at this proof published successfully and then wrote no trace at all, which is
@@ -105,10 +122,32 @@ export async function runChannelProof(
   const startedAt = Date.now();
   const nonce = `ch-${Math.random().toString(36).slice(2, 8)}`;
   const body = `grit channel proof ${nonce}`;
+  const expected = [
+    {type: 'grit.proof.note', value: {text: 'grit channel envelope'}},
+    {type: 'grit.proof.stamp', value: {nonce: path}},
+  ];
+  const envelopes = {sent: [] as string[], echoed: [] as string[]};
+  const box: {reply: SeamChannelMessage | null; envelopeSender: string | null} = {reply: null, envelopeSender: null};
+  const unsubscribe = seam.onChannelMessage((m) => {
+    if (m.path === path && m.sender !== seam.address) {
+      const decoded = m.bodyBytes == null ? null : decodeHpsEnvelopes(m.bodyBytes);
+      if (decoded != null) {
+        envelopes.echoed = expected.filter((item) =>
+          decoded.some((received) => received.type === item.type && JSON.stringify(received.value) === JSON.stringify(item.value)),
+        ).map((item) => item.type);
+        box.envelopeSender = m.sender;
+      } else {
+        box.reply = m;
+      }
+    }
+    return true;
+  });
   const relay = seam.relayState();
 
   const base = {
     selfAddress: seam.address,
+    side: 'host' as const,
+    ...(withEnvelopes ? {envelopes} : {}),
     path,
     nonce,
     body,
@@ -160,6 +199,10 @@ export async function runChannelProof(
       postJoinPublishId = await seam.publishChannel(path, postJoinBody);
       await channels.appendPublished(path, postJoinBody, postJoinPublishId);
       await phase('published after join');
+      if (withEnvelopes) {
+        await seam.publishChannelEnvelopes(path, expected);
+        envelopes.sent = expected.map((item) => item.type);
+      }
     }
 
     // Wait for a reply on this path from the second node. The store-level handler persists it
@@ -172,15 +215,8 @@ export async function runChannelProof(
     // resolved only on receipt, so a run with no reply hung there forever: the phase marker stayed
     // at "published" and the trace was never written, which reads exactly like a proof that never
     // ran. The deadline is the only thing that ends this wait.
-    const box: {reply: SeamChannelMessage | null} = {reply: null};
-    const unsubscribe = seam.onChannelMessage((m) => {
-      if (m.path === path && m.sender !== seam.address) {
-        box.reply = m;
-      }
-      return true;
-    });
     const deadline = Date.now() + REPLY_WINDOW_MS;
-    while (box.reply == null && Date.now() < deadline) {
+    while ((box.reply == null || (withEnvelopes && envelopes.echoed.length !== 2)) && Date.now() < deadline) {
       await sleep(REPLY_POLL_MS);
     }
     unsubscribe();
@@ -195,7 +231,9 @@ export async function runChannelProof(
     const trace: ChannelProofTrace = {
       ...base,
       relayState: seam.relayState().state,
-      ok: reply != null && listedAfterRegister && postJoinPublishId.length > 0,
+      bearers: seam.bearerStates(),
+      ok: reply != null && memberJoined && members.includes(reply.sender) && listedAfterRegister &&
+        postJoinPublishId.length > 0 && (!withEnvelopes || (envelopes.sent.length === 2 && envelopes.echoed.length === 2 && box.envelopeSender === reply.sender)),
       publishId,
       postJoinPublishId,
       memberJoined,
@@ -213,9 +251,11 @@ export async function runChannelProof(
     await phase('wrote trace');
     return trace;
   } catch (e) {
+    unsubscribe();
     await phase(`threw ${String(e)}`);
     const trace: ChannelProofTrace = {
       ...base,
+      bearers: seam.bearerStates(),
       ok: false,
       publishId: '',
       postJoinPublishId: '',
@@ -230,6 +270,78 @@ export async function runChannelProof(
     };
     await writeTrace(trace, kv);
     return trace;
+  }
+}
+
+export async function runChannelJoin(
+  seam: GritSeam,
+  addressPath: string,
+  kv?: KeyValueStore,
+  withEnvelopes = false,
+): Promise<ChannelProofTrace> {
+  const started = Date.now();
+  const slash = addressPath.indexOf('/');
+  const host = slash < 0 ? '' : addressPath.slice(0, slash);
+  const path = slash < 0 ? '' : addressPath.slice(slash + 1);
+  const envelopes = {sent: [] as string[], echoed: [] as string[]};
+  let received: SeamChannelMessage | null = null;
+  let publishId = '';
+  let pending: Promise<void> = Promise.resolve();
+  let error: unknown;
+  const unsubscribe = seam.onChannelMessage(async (message) => {
+    if (message.path !== path || message.sender !== host) return true;
+    pending = pending.then(async () => {
+      const decoded = message.bodyBytes == null ? null : decodeHpsEnvelopes(message.bodyBytes);
+      if (decoded != null && withEnvelopes && envelopes.sent.length === 0) {
+        envelopes.echoed = decoded.map((item) => item.type);
+        await seam.publishChannelEnvelopes(path, decoded);
+        envelopes.sent = decoded.map((item) => item.type);
+      } else if (decoded == null && received == null) {
+        received = message;
+        publishId = await seam.publishChannel(path, `grit channel reply ${path}`);
+      }
+    }).catch((e: unknown) => { error = e; });
+    await pending;
+    return error == null;
+  });
+  try {
+    if (!host || !path) throw new Error(`Invalid channel join: ${addressPath}`);
+    await seam.joinChannel(host, path);
+    const deadline = Date.now() + MEMBER_WINDOW_MS + REPLY_WINDOW_MS;
+    const types = ['grit.proof.note', 'grit.proof.stamp'];
+    while (Date.now() < deadline) {
+      await pending;
+      if (error != null) throw error;
+      if (received != null && publishId && (!withEnvelopes || types.every((type) => envelopes.sent.includes(type) && envelopes.echoed.includes(type)))) break;
+      await sleep(REPLY_POLL_MS);
+    }
+    await pending;
+    if (error != null) throw error;
+    const trace: ChannelProofTrace = {
+      side: 'join', selfAddress: seam.address, path, nonce: '', body: '',
+      relayUrl: seam.relayUrl(), relayState: seam.relayState().state, bearers: seam.bearerStates(),
+      ok: received != null && publishId.length > 0 && (!withEnvelopes || types.every((type) => envelopes.sent.includes(type) && envelopes.echoed.includes(type))),
+      publishId, postJoinPublishId: '', memberJoined: received != null, listedAfterRegister: false,
+      reply: received, reachAfter: -1, membersAfter: [], pendingAfter: [],
+      ...(withEnvelopes ? {envelopes} : {}), elapsedMs: Date.now() - started,
+      proves: JOIN_PROVES,
+      doesNotProve: JOIN_DOES_NOT_PROVE,
+    };
+    await writeTrace(trace, kv);
+    return trace;
+  } catch (e) {
+    const trace: ChannelProofTrace = {
+      side: 'join', selfAddress: seam.address, path, nonce: '', body: '', relayUrl: seam.relayUrl(),
+      relayState: seam.relayState().state, bearers: seam.bearerStates(),
+      ok: false, publishId: '', postJoinPublishId: '',
+      memberJoined: false, listedAfterRegister: false, reply: null, reachAfter: -1,
+      membersAfter: [], pendingAfter: [], ...(withEnvelopes ? {envelopes} : {}),
+      elapsedMs: Date.now() - started, error: String(e), proves: '', doesNotProve: '',
+    };
+    await writeTrace(trace, kv);
+    return trace;
+  } finally {
+    unsubscribe();
   }
 }
 

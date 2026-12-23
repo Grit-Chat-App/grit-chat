@@ -13,8 +13,8 @@ Feature: Grit Chat on one iPhone simulator
   # Every assertion addresses a testID, never copy or position. e2e/testids.test.js asserts every
   # one of those ids exists in the app, so a rename breaks a fast guard instead of a slow run.
   #
-  # What this suite deliberately does not claim: anything on a handset, anything on a radio, and
-  # anything Android. Those are documented absences, not skipped scenarios.
+  # What this suite deliberately does not claim: anything on a handset, anything carried over a radio,
+  # and anything Android. Those are documented absences, not skipped scenarios.
 
   Background:
     Given the app has launched
@@ -153,6 +153,34 @@ Feature: Grit Chat on one iPhone simulator
   Scenario: Clearing the relay tells the truth
     When I clear the relay endpoint
     Then the relay indicator says it is not configured
+
+  # The two radio switches, against the live node. "On" is as far as these go: a link needs a second
+  # phone in range, and the refusal a person can get is Android's.
+  #
+  # Watched failing: with the choice never saved, the first stops after the relaunch at "Local network
+  # never read on". With the Bluetooth row wired to the local network, the second stops at "Bluetooth
+  # never read on".
+  @smoke
+  Scenario: The local network stays on until I switch it off
+    When I go to the radio switches
+    Then both radios are off
+    When I switch "Local network" on
+    Then "Local network" is on
+    When I relaunch the app
+    And I go to the radio switches
+    Then "Local network" is on
+    And "Bluetooth" is off
+    When I switch "Local network" off
+    Then both radios are off
+
+  @smoke
+  Scenario: Bluetooth switches on and off without the local network
+    When I go to the radio switches
+    And I switch "Bluetooth" on
+    Then "Bluetooth" is on
+    And "Local network" is off
+    When I switch "Bluetooth" off
+    Then both radios are off
 
   @smoke
   Scenario: The scanner is real, and paste is still the way in over a radio

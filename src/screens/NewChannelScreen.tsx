@@ -144,7 +144,7 @@ export function NewChannelScreen({navigation}: Props): React.JSX.Element {
         <SectionTitle>Join a channel</SectionTitle>
         <Note testID="new-channel-join-note">
           Joining is a request. Membership begins when the host hands over the channel keys, which
-          happens over the relay, not on this screen. The channel appears in your list as
+          arrive as a message and not on this screen. The channel appears in your list as
           requested until then.
         </Note>
         <Field

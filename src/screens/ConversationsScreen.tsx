@@ -155,11 +155,12 @@ export function ConversationsScreen({navigation}: Props): React.JSX.Element {
           <Text style={styles.emptyLead}>{Branding.emptyLead}</Text>
           {relay.state === 'unconfigured' ? (
             <View style={styles.onboard} testID="relay-onboarding">
-              <Text style={styles.onboardTitle}>Grit Chat talks through a relay today</Text>
+              <Text style={styles.onboardTitle}>Grit Chat talks through a relay</Text>
               <Text style={styles.onboardBody}>
                 There is no phone network here and no account. A relay is a small server that carries
-                your sealed messages to the person you wrote to. Until one is set, messages stay on
-                this device. That is not a fault to hide; it is how the app works.
+                your sealed messages to the person you wrote to. Until one is set, messages leave this
+                device only through a phone linked over Bluetooth or the local network, and both stay
+                off until you switch them on. That is how the app works.
               </Text>
               <GhostButton
                 label="Set up a relay"
@@ -194,10 +195,7 @@ export function ConversationsScreen({navigation}: Props): React.JSX.Element {
             onPress={() => navigation.navigate('NewChannel')}
             testID="new-channel-button"
           />
-          <Note testID="conversations-empty-note">
-            No phone number, no account, no server that can read your messages. Today a relay carries
-            them; the radio that will let phones reach each other directly is not built yet.
-          </Note>
+          <Note testID="conversations-empty-note">{Branding.transportReality}</Note>
         </View>
       ) : (
         <FlatList

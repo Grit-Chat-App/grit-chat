@@ -1,11 +1,12 @@
 // The shared chrome every screen is built from: the dark canvas, the condensed display header, the
-// relay state pill, buttons, inputs and the honesty note. Screens compose these and never restate a
-// colour or a spacing value of their own.
+// relay state pill, buttons, inputs, switches and the honesty note. Screens compose these and never
+// restate a colour or a spacing value of their own.
 
 import React from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TextInputProps,
@@ -18,7 +19,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 
 
 import {palette, radius, size, space, type} from '../design/tokens';
-import {RelayStateName, relayView} from '../design/status';
+import {RadioStateName, RelayStateName, radioView, relayView} from '../design/status';
 
 /** Semantic tone to palette. Tone is the vocabulary; colour is the last of four cues. */
 const TONE_COLOR = {
@@ -224,6 +225,99 @@ export function Field(props: TextInputProps & {label?: string}): React.JSX.Eleme
   );
 }
 
+/**
+ * How the switch is drawn, in the shape the rest of the app already uses for people: hollow means
+ * nobody is there, filled means somebody is. So a switch that is on stays an outline, and the track
+ * fills with sodium only when something answered.
+ */
+const SWITCH_LOOK = {
+  off: {edge: palette.edge, track: palette.night, thumb: palette.dust},
+  on: {edge: palette.sodium, track: palette.night, thumb: palette.sodiumBright},
+  live: {edge: palette.sodium, track: palette.sodium, thumb: palette.sodiumDeep},
+} as const;
+
+/** A setting that is on or off: its name, what it is for, and the state the caller puts under it. */
+export function SwitchRow({
+  label,
+  detail,
+  value,
+  live,
+  disabled,
+  onValueChange,
+  testID,
+  children,
+}: {
+  label: string;
+  detail: string;
+  value: boolean;
+  /** Something answered, so the switch is drawn filled rather than merely on. */
+  live?: boolean;
+  disabled?: boolean;
+  onValueChange: (next: boolean) => void;
+  /** Goes on the switch itself, not on the row. */
+  testID?: string;
+  children?: React.ReactNode;
+}): React.JSX.Element {
+  const on = live === true ? SWITCH_LOOK.live : SWITCH_LOOK.on;
+  const look = value ? on : SWITCH_LOOK.off;
+  return (
+    // The whole row takes the tap: the platform's switch is about 30 points tall and the unit here is
+    // a gloved thumb. The row is not an accessibility element, so a screen reader lands on the switch,
+    // which carries the role, the label and the state.
+    <TouchableOpacity
+      style={styles.switchRow}
+      onPress={() => onValueChange(!value)}
+      disabled={disabled}
+      accessible={false}
+      focusable={false}>
+      <View style={styles.switchHead}>
+        <Text style={styles.switchLabel}>{label}</Text>
+        <View style={[styles.switchTrack, {borderColor: look.edge, backgroundColor: look.track}]}>
+          <Switch
+            value={value}
+            onValueChange={onValueChange}
+            disabled={disabled}
+            trackColor={{false: look.track, true: look.track}}
+            ios_backgroundColor={look.track}
+            thumbColor={look.thumb}
+            testID={testID}
+            accessibilityRole="switch"
+            accessibilityLabel={label}
+            accessibilityHint={detail}
+            accessibilityState={{checked: value, disabled: disabled === true}}
+          />
+        </View>
+      </View>
+      <Text style={styles.note}>{detail}</Text>
+      <View style={styles.switchState} accessibilityLiveRegion="polite">
+        {children}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+/** A radio's state in words, with the same glyph then mono label order as the relay pill. */
+export function RadioStatus({
+  state,
+  testID,
+}: {
+  state: RadioStateName;
+  testID?: string;
+}): React.JSX.Element {
+  const view = radioView(state);
+  const tint = TONE_COLOR[view.tone];
+  return (
+    <View style={styles.status}>
+      {view.glyph != null ? (
+        <Icon name={view.glyph} size={size.iconSmall} color={tint} style={styles.statusGlyph} />
+      ) : null}
+      <Text style={[styles.statusText, {color: tint}]} testID={testID}>
+        {view.label}
+      </Text>
+    </View>
+  );
+}
+
 /** A plain statement of what is and is not true. Never decoration, never marketing. */
 export function Note({
   children,
@@ -372,6 +466,42 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
     ...type.mono,
     color: palette.alkali,
+  },
+  switchRow: {
+    gap: space.xs,
+  },
+  switchHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.l,
+  },
+  switchLabel: {
+    ...type.bodyStrong,
+    color: palette.alkali,
+    flexShrink: 1,
+  },
+  switchTrack: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+  },
+  switchState: {
+    marginTop: space.xs,
+    gap: space.s,
+  },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  // The glyphs are 14 to 17 points wide and replace each other in place, so the words get a fixed
+  // start and do not shift sideways when a phone links.
+  statusGlyph: {
+    width: size.iconSmall + space.xxs,
+  },
+  statusText: {
+    ...type.mono,
+    flexShrink: 1,
   },
   note: {
     ...type.secondary,

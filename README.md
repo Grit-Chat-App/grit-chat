@@ -36,13 +36,14 @@ operator evidence record.
 ## Limits
 
 This result was carried over a relay. The 0.0.4 package ships Bluetooth and local network bearers
-(`setBearerEnabled`) and starts them on its own wherever the host already allows it. The app
-switches both off before its node starts and has no control to turn them on yet, so radio discovery
-and direct local transport remain unproven. The production relay fleet remains unproven. The Pixel
-receipt screen was read from physical hardware; no physical iPhone screenshot was captured.
+(`setBearerEnabled`) and starts them on its own wherever the host already allows it. The app keeps
+both off until a person switches one on from the identity screen. Neither has carried a message
+between two handsets yet, so radio discovery and direct local transport remain unproven. The
+production relay fleet remains unproven. The Pixel receipt screen was read from physical hardware;
+no physical iPhone screenshot was captured.
 
 The recorded channel and direct message results predate the published 0.0.4 packages. On those
-packages the simulator suite passes without its voice note scenario (16 scenarios, recorded in
+packages the simulator suite passes without its voice note scenario (18 scenarios, recorded in
 `PATH.md`). They have not yet been verified on physical handsets.
 
 ## Working path

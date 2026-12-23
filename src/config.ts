@@ -50,6 +50,7 @@ export function definedOrNull(value: string | undefined): string | null {
 }
 
 export type OpenScreen = 'conversations' | 'chat' | 'add-contact' | 'identity' | 'channel' | 'new-channel';
+export type ProofTransport = 'relay' | 'ble' | 'lan';
 
 export interface AppConfig {
   /** The relay to dial, or null when unconfigured. Null is a state the UI shows, never a default. */
@@ -75,6 +76,17 @@ export interface AppConfig {
    * line without tapping the screen.
    */
   channelProofPath: string | null;
+  /**
+   * One path picked by --grit-transport for a proof launch, or null when the flag is absent and the
+   * app behaves as the person left it: the relay, plus whichever radios they switched on.
+   */
+  transport: ProofTransport | null;
+  /** Why --grit-transport could not be honoured, when it named a path this app does not know. */
+  transportError: string | null;
+  /** `<host address>/<path>` from --grit-channel-join: join that channel and answer the host. */
+  channelJoin: string | null;
+  /** --grit-channel-envelope: the channel run also sends and answers two typed envelopes. */
+  channelEnvelope: boolean;
   /** A proof-only pending profile fixture, never honored by Debug or Release. */
   proofProfileFixture: 'initial' | 'newer' | null;
   /** True only in the Android Proof application-id sandbox. */
@@ -96,6 +108,20 @@ function argAfter(args: string[], flag: string): string | null {
   }
   const value = args[at + 1];
   return value.length > 0 ? value : null;
+}
+
+export function parseProofFlags(
+  args: string[],
+): Pick<AppConfig, 'transport' | 'transportError' | 'channelJoin' | 'channelEnvelope'> {
+  const asked = args.includes('--grit-transport');
+  const value = argAfter(args, '--grit-transport');
+  const transport = value === 'relay' || value === 'ble' || value === 'lan' ? value : null;
+  return {
+    transport,
+    transportError: asked && transport == null ? `Unrecognized transport: ${value ?? '(missing)'}` : null,
+    channelJoin: argAfter(args, '--grit-channel-join'),
+    channelEnvelope: args.includes('--grit-channel-envelope'),
+  };
 }
 
 function parseOpenScreen(value: string | null): OpenScreen | null {
@@ -127,6 +153,7 @@ export function readConfig(): AppConfig {
       chatPeer: null,
       channelPath: null,
       channelProofPath: null,
+      ...parseProofFlags([]),
       proofProfileFixture: null,
       proofBuild: false,
       resetStore: false,
@@ -151,6 +178,7 @@ export function readConfig(): AppConfig {
     chatPeer: argAfter(args, '--grit-chat-peer'),
     channelPath: argAfter(args, '--grit-channel-path'),
     channelProofPath: argAfter(args, '--grit-channel-proof'),
+    ...parseProofFlags(args),
     proofBuild: constants.proofBuild === true,
     proofProfileFixture:
       constants.proofBuild === true

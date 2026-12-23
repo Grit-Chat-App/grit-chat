@@ -14,8 +14,9 @@
 //
 // What it proves and what it does not: a message that arrives through this bearer really crossed a
 // real relay, sealed by the real Rust core on one device and opened by the real core on the other.
-// It does not prove radio discovery: the React Native SDK ships no BLE or LAN bearer at all, so
-// reaching a peer means knowing its address.
+// It does not prove radio discovery: a peer reached this way was reached by knowing its address.
+// The package's Bluetooth and local network bearers are separate native paths that the seam
+// switches (setRadioEnabled in seam.ts); nothing in this file touches them.
 
 import type {HopNode, Subscription} from '@hop-mesh/react-native';
 

@@ -68,7 +68,11 @@ describe('seam media handling', () => {
 
   class MediaFakeNode {
     sent: {to: string; contentType?: string; body: unknown}[] = [];
-    async setBearerEnabled(): Promise<void> {}
+    async bearerSnapshot() {
+      return {revision: 0, states: {ble: 'disabled', lan: 'disabled', relay: 'disabled', lora: 'disabled'}};
+    }
+    onBearerState() { return {remove() {}}; }
+    async setBearerEnabled() { return this.bearerSnapshot(); }
     private handler: ((m: unknown) => void | Promise<void>) | null = null;
     async address(): Promise<string> {
       return ADDR_A;

@@ -25,9 +25,14 @@ import {
   HopAddress,
   HopNode,
   HopStatus,
+  HopBearerSnapshot,
+  HopBearerState,
+  HpsEnvelope,
+  encodeHpsEnvelopes,
   fromBase64,
   toBase64,
 } from '@hop-mesh/react-native';
+import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
 
 import {SeamTopic} from '../store/channels';
 // NOT the SDK's bytesToUtf8: that one calls TextDecoder, which Hermes does not have. See utf8.ts.
@@ -62,6 +67,13 @@ export interface SeamDeps {
    * has saved in the app wins over this; nothing at all is a state, not a reason to invent a URL.
    */
   relayUrl?: string | null;
+  /**
+   * One path picked for a proof launch. `relay` dials the relay and keeps both radios off. `ble` or
+   * `lan` does not dial the relay and starts with both radios off; the caller then turns on the one
+   * it asked for. Absent or null is the ordinary app: the relay, plus whichever radios the person
+   * switched on.
+   */
+  transport?: 'relay' | 'ble' | 'lan' | null;
   /** Pump tick interval; the reference app and SDK default is 250ms. */
   pumpIntervalMs?: number;
   /**
@@ -113,6 +125,7 @@ export interface SeamChannelMessage {
   /** Base58 writer of the post (channels are per-writer-signed). */
   sender: string;
   body: string;
+  bodyBytes?: Uint8Array;
   at: number;
 }
 
@@ -163,11 +176,75 @@ export function resolveRelayUrl(saved: string | null, configured: string | null)
   return trimmed.length > 0 ? trimmed : null;
 }
 
+export type RadioBearer = 'ble' | 'lan';
+export type BearerStates = HopBearerSnapshot['states'];
+
+const RADIOS: readonly RadioBearer[] = ['ble', 'lan'];
+const RADIO_LABEL: Record<RadioBearer, string> = {ble: 'Bluetooth', lan: 'Local network'};
+/** The person's choice for each radio, kept so it survives a restart. Absent means off. */
+const RADIO_KEY: Record<RadioBearer, string> = {ble: 'grit.radio.ble.v1', lan: 'grit.radio.lan.v1'};
+const RADIO_ON = 'on';
+const RADIO_OFF = 'off';
+
+/** A radio could not be switched on. `permission` names the Android permission that was refused. */
+export class RadioError extends Error {
+  constructor(
+    readonly bearer: RadioBearer,
+    message: string,
+    readonly permission?: string,
+  ) {
+    super(message);
+    this.name = 'RadioError';
+  }
+}
+
+/**
+ * Put one radio where it belongs before the pump starts. A radio the person switched on is turned
+ * on again. If the host no longer allows it (a permission taken back in system settings), it is
+ * switched off and the saved choice goes with it, so what is stored never claims more than what is
+ * running.
+ */
+async function restoreRadio(
+  node: HopNode,
+  kv: KeyValueStore,
+  radio: RadioBearer,
+  wanted: boolean,
+): Promise<HopBearerSnapshot> {
+  if (wanted) {
+    try {
+      return await node.setBearerEnabled(radio, true);
+    } catch {
+      await kv.setItem(RADIO_KEY[radio], RADIO_OFF);
+    }
+  }
+  return node.setBearerEnabled(radio, false);
+}
+
+export function androidRadioPermissions(bearer: RadioBearer, platform: string, api: number, target?: number): string[] {
+  if (platform !== 'android') return [];
+  if (bearer === 'ble') {
+    return api >= 31
+      ? ['android.permission.BLUETOOTH_SCAN', 'android.permission.BLUETOOTH_CONNECT', 'android.permission.BLUETOOTH_ADVERTISE']
+      : api >= 29 ? ['android.permission.ACCESS_FINE_LOCATION'] : [];
+  }
+  return api >= 37 && target != null && target >= 37 ? ['android.permission.ACCESS_LOCAL_NETWORK'] : [];
+}
+
+/**
+ * The relay's place among the four paths. The package reports its own relay bearer, which this app
+ * does not use: the relay link here is a socket this app opens, so its state comes from the seam.
+ */
+export function relayBearerState(url: string | null, state: RelayState): HopBearerState {
+  return url == null ? 'disabled' : state === 'up' ? 'active' : 'enabled';
+}
+
 export class GritSeam {
   private relay: RelayLink | null = null;
   private relayStateValue: RelayState = 'unconfigured';
   private relayDetailValue?: string;
   private readonly relayListeners = new Set<(state: RelayState, detail?: string) => void>();
+  private bearerSnapshotValue: HopBearerSnapshot = {revision: -1, states: {ble: 'disabled', lan: 'disabled', relay: 'disabled', lora: 'disabled'}};
+  private readonly bearerListeners = new Set<(states: BearerStates) => void>();
   private readonly inboundListeners = new Set<(m: SeamInbound) => void | Promise<void>>();
   private readonly channelMessageListeners = new Set<
     (m: SeamChannelMessage) => boolean | Promise<boolean>
@@ -248,16 +325,23 @@ export class GritSeam {
         // The configured endpoint: what the user saved in this app, else build-time config, else
         // nothing. A saved EMPTY string means the user cleared it on purpose and must not be
         // overridden by the build-time value, which is why this is not a plain ?? chain.
-        resolveRelayUrl(await deps.kv.getItem(RELAY_URL_KEY), deps.relayUrl ?? null),
+        deps.transport == null || deps.transport === 'relay'
+          ? resolveRelayUrl(await deps.kv.getItem(RELAY_URL_KEY), deps.relayUrl ?? null)
+          : null,
       );
 
+      node.onBearerState((snapshot) => seam.updateBearers(snapshot));
+      seam.updateBearers(await node.bearerSnapshot());
       // The native package registers its Bluetooth and local network bearers when the node opens
       // and leaves each one enabled wherever the host already has what it needs: the Info.plist
       // keys on iOS, and on Android no runtime permission at all for the local network before
-      // API 37. An enabled bearer starts with the pump. This app carries messages over the relay
-      // only, so both are switched off here, before the pump starts.
-      for (const radio of ['ble', 'lan'] as const) {
-        await node.setBearerEnabled(radio, false);
+      // API 37. An enabled bearer starts with the pump. So each radio is put where it belongs here,
+      // before the pump starts: on when the person switched it on in this app, off otherwise. A
+      // proof launch that picks one path starts with both off.
+      const ordinaryLaunch = deps.transport == null;
+      for (const radio of RADIOS) {
+        const wanted = ordinaryLaunch && (await deps.kv.getItem(RADIO_KEY[radio])) === RADIO_ON;
+        seam.updateBearers(await restoreRadio(node, deps.kv, radio, wanted));
       }
 
       node.onMessage(async (m) => {
@@ -299,6 +383,7 @@ export class GritSeam {
           path: m.path,
           sender: m.sender,
           body: utf8Decode(m.body),
+          bodyBytes: m.body,
           at: Date.now(),
         };
         let keep = true;
@@ -350,6 +435,63 @@ export class GritSeam {
 
   // ---- relay ----
 
+  bearerStates(): BearerStates {
+    return {...this.bearerSnapshotValue.states, relay: relayBearerState(this.relayUrlValue, this.relayStateValue)};
+  }
+
+  onBearerState(cb: (states: BearerStates) => void): () => void {
+    this.bearerListeners.add(cb);
+    return () => { this.bearerListeners.delete(cb); };
+  }
+
+  private updateBearers(snapshot: HopBearerSnapshot): void {
+    if (snapshot.revision < this.bearerSnapshotValue.revision) return;
+    const before = this.bearerSnapshotValue.states;
+    const wentActive = RADIOS.some((radio) => before[radio] !== 'active' && snapshot.states[radio] === 'active');
+    this.bearerSnapshotValue = snapshot;
+    if (wentActive) {
+      // A radio link reaches a peer the relay may never see, and that peer needs this node's prekey
+      // before it can seal a reply. One publish covers every link that came up in this snapshot. A
+      // publish that reaches nobody does not take back one the relay already carried.
+      void this.node
+        .publishPrekey()
+        .then((published) => {
+          this.prekeyPublishedValue = this.prekeyPublishedValue || published;
+        })
+        .catch(() => {});
+    }
+    for (const cb of this.bearerListeners) cb(this.bearerStates());
+  }
+
+  /**
+   * Switch one radio on or off. Android is asked for the permissions the radio needs first, and a
+   * refusal leaves the radio off. `remember` keeps the choice for the next launch; a proof launch
+   * passes false, so a test run never changes what the person chose.
+   */
+  async setRadioEnabled(bearer: RadioBearer, enabled: boolean, remember = true): Promise<void> {
+    if (enabled && Platform.OS === 'android') {
+      const api = Number(Platform.Version);
+      const target = (NativeModules.GritConfig?.getConstants?.() ?? NativeModules.GritConfig)?.targetSdkVersion;
+      if (bearer === 'lan' && api >= 37 && typeof target !== 'number') {
+        throw new RadioError(bearer, 'Android targetSdkVersion is unavailable');
+      }
+      for (const permission of androidRadioPermissions(bearer, Platform.OS, api, target)) {
+        const result = await PermissionsAndroid.request(permission as typeof PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN);
+        if (result !== PermissionsAndroid.RESULTS.GRANTED) {
+          throw new RadioError(
+            bearer,
+            `${RADIO_LABEL[bearer]} needs a permission that was not granted: ${permission}`,
+            permission,
+          );
+        }
+      }
+    }
+    this.updateBearers(await this.node.setBearerEnabled(bearer, enabled));
+    if (remember) {
+      await this.kv.setItem(RADIO_KEY[bearer], enabled ? RADIO_ON : RADIO_OFF);
+    }
+  }
+
   /** Whether a prekey bundle has been published over a live link. */
   get prekeyPublished(): boolean {
     return this.prekeyPublishedValue;
@@ -377,6 +519,7 @@ export class GritSeam {
     for (const cb of this.relayListeners) {
       cb(state, detail);
     }
+    for (const cb of this.bearerListeners) cb(this.bearerStates());
   }
 
   /** Cancel a pending redial. Does NOT clear the failure count: only a carrying link does that. */
@@ -629,12 +772,16 @@ export class GritSeam {
    * has taken it. A group message is a single encrypted publication flooded once: there is no
    * per-recipient delivery state after this, and no status query, so this id is the receipt.
    */
-  async publishChannel(path: string, body: string): Promise<string> {
+  async publishChannel(path: string, body: string | Uint8Array): Promise<string> {
     const id = await this.node.hpsPublish(path.trim(), body);
     if (id == null) {
       throw new ChannelError('Hop refused the publication. Do you still belong to this channel?');
     }
     return toBase64(id);
+  }
+
+  async publishChannelEnvelopes(path: string, envelopes: readonly HpsEnvelope[]): Promise<string> {
+    return this.publishChannel(path, encodeHpsEnvelopes(envelopes));
   }
 
   /** Leave a channel we follow, or retire one we host. */

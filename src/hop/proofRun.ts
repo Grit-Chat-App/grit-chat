@@ -1,5 +1,6 @@
-// The proof run: one real message from THIS app's node to a second, independent Hop node, through a
-// running relay, with the delivery status the protocol reports.
+// The proof run: one real message from THIS app's node to a second, independent Hop node, with the
+// delivery status the protocol reports. It goes through a running relay unless the launch picked one
+// radio (--grit-transport ble or lan), in which case the relay is not dialed at all.
 //
 // WHY THIS REPLACED A LOOPBACK CHECK. An in-process loopback pair proves the bridge and the core on
 // one device, and nothing whatsoever about two devices: both ends share a process, so the bytes never
@@ -14,12 +15,16 @@
 
 import RNFS from 'react-native-fs';
 
-import {AppConfig} from '../config';
+import {AppConfig, ProofTransport} from '../config';
 import {ConversationStore, shortAddress} from '../store/conversations';
-import {GritSeam} from './seam';
+import {BearerStates, GritSeam} from './seam';
 
 export interface ProofTrace {
   ok: boolean;
+  /** The path --grit-transport picked, or null when the flag was absent and the run is judged as a relay run. */
+  transport: ProofTransport | null;
+  /** Each path's state when the trace was written: disabled, enabled, or active. */
+  bearers: BearerStates;
   selfAddress: string;
   peerAddress: string;
   nonce: string;
@@ -46,21 +51,58 @@ export interface ProofTrace {
 /** Where the trace lands so a host can read it without the screen. */
 export const PROOF_TRACE_FILENAME = 'grit-proof.json';
 
-const PROVES =
-  'A real message left this device, crossed a running hop-relayd as sealed bytes the relay cannot ' +
-  'read, reached a second independent Hop node, and the destination confirmed delivery back to this ' +
-  'sender with a forward hop count from the protocol.';
-const DOES_NOT_PROVE =
-  'Radio discovery. This build has no Bluetooth or local-network bearer, so the peer was reached by ' +
-  'knowing its address and every packet went through the relay. It also proves nothing about a ' +
-  'second handset: the other node here is a command line process.';
+const PATHS = ['ble', 'lan', 'relay', 'lora'] as const;
+
+export function proofPassed(
+  transport: ProofTransport,
+  delivered: boolean,
+  hops: number,
+  bearers: BearerStates,
+): boolean {
+  if (!delivered) return false;
+  const others = PATHS.filter((path) => path !== transport);
+  if (transport === 'relay') {
+    // Two hops is this device to the relay to the peer. With a radio link live the same count
+    // could be a radio path, so a relay verdict needs every radio without a link.
+    return hops === 2 && others.every((path) => bearers[path] !== 'active');
+  }
+  // One hop is a direct link, and it can only be the chosen radio when every other path is off.
+  return hops === 1 && bearers[transport] === 'active' && others.every((path) => bearers[path] === 'disabled');
+}
+
+const RADIO_NAME = {ble: 'Bluetooth', lan: 'local network'} as const;
+
+/** What a passing trace establishes for the path it was judged on, and what it leaves open. */
+function claims(transport: ProofTransport): {proves: string; doesNotProve: string} {
+  if (transport === 'relay') {
+    return {
+      proves:
+        'A real message left this device, crossed a running hop-relayd as sealed bytes the relay ' +
+        'cannot read, reached a second independent Hop node, and the destination confirmed ' +
+        'delivery back to this sender with a forward hop count from the protocol.',
+      doesNotProve:
+        'Radio discovery or direct delivery: the peer was reached by knowing its address, and no ' +
+        'radio link was live. Nor what the other node runs on: nothing in this trace identifies ' +
+        'its hardware.',
+    };
+  }
+  return {
+    proves:
+      `A real message left this device over a direct ${RADIO_NAME[transport]} link, with the relay ` +
+      'not dialed and every other path disabled, reached a second Hop node one hop away, and the ' +
+      'destination confirmed delivery back to this sender.',
+    doesNotProve:
+      'Delivery through the relay. Nor what the other node runs on: nothing in this trace ' +
+      'identifies its hardware.',
+  };
+}
 
 export async function runProof(
   seam: GritSeam,
   store: ConversationStore,
   config: AppConfig,
 ): Promise<ProofTrace | null> {
-  const peer = config.proofPeer;
+  const peer = config.proofPeer ?? (config.transportError == null ? null : '');
   if (peer == null) {
     return null;
   }
@@ -68,6 +110,8 @@ export async function runProof(
   const startedAt = Date.now();
   const relay = seam.relayState();
   const body = `grit proof ${nonce}`;
+  // A launch without --grit-transport is the ordinary app, and its run is judged as a relay run.
+  const judgedAs = config.transport ?? 'relay';
 
   const base = {
     selfAddress: seam.address,
@@ -79,11 +123,12 @@ export async function runProof(
     relayDetail: relay.detail,
     isPersistent: seam.isPersistent,
     prekeyPublished: seam.prekeyPublished,
-    proves: PROVES,
-    doesNotProve: DOES_NOT_PROVE,
+    transport: config.transport,
+    ...claims(judgedAs),
   };
 
   try {
+    if (config.transportError != null) throw new Error(config.transportError);
     // The peer becomes a real contact, so the message lands in a real conversation rather than in a
     // side channel that only the proof can see.
     await store.addContact(peer, shortAddress(peer));
@@ -99,7 +144,8 @@ export async function runProof(
       ...base,
       relayState: after.state,
       relayDetail: after.detail,
-      ok: outcome.delivered,
+      bearers: seam.bearerStates(),
+      ok: proofPassed(judgedAs, outcome.delivered, outcome.final.forwardHops, seam.bearerStates()),
       bundleId: outcome.id,
       statusHistory: outcome.history,
       delivered: outcome.delivered,
@@ -115,6 +161,7 @@ export async function runProof(
     const trace: ProofTrace = {
       ...base,
       ok: false,
+      bearers: seam.bearerStates(),
       bundleId: '',
       statusHistory: [],
       delivered: false,
@@ -148,7 +195,7 @@ export function proofSummary(t: ProofTrace): string {
   if (t.error != null) {
     return `FAIL: ${t.error}`;
   }
-  const verdict = t.ok && t.forwardHops > 1 ? 'PASS' : 'FAIL';
+  const verdict = t.ok ? 'PASS' : 'FAIL';
   return (
     `${verdict}: delivered=${t.delivered} relayed=${t.relayed} forwardHops=${t.forwardHops} ` +
     `via ${t.relayUrl ?? 'no relay'} in ${t.elapsedMs} ms`
