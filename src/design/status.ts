@@ -194,28 +194,122 @@ export function relayView(state: RelayStateName): RelayView {
  * itself already carries the short state through relayView; this is what it says when someone asks
  * why. It is never the raw pool line: that is machine-generated and belongs under this, in the mono
  * face, not in front of a person opening a messenger.
+ *
+ * While the relay cannot carry anything, the sentence names the one other way out, a phone linked
+ * over a radio. That holds whether the radios are on or off: with both off, nothing leaves.
  */
+const ONLY_BY_RADIO =
+  'messages leave this device only through a phone linked over Bluetooth or the local network';
 export function relayPlain(state: RelayStateName): string {
   switch (state) {
     case 'up':
       return 'A relay link is open. It can carry packets, but only a delivered message proves that a Hop relay accepted them.';
     case 'connecting':
-      return 'Dialing your relay. Until the link is open, messages cannot leave this device.';
+      return `Dialing your relay. Until the link is open, ${ONLY_BY_RADIO}.`;
     case 'retrying':
-      return 'Your relay is offline. The app retries after the interval shown below, and messages wait on this device until it answers.';
+      return `Your relay is offline. The app retries after the interval shown below. Until it answers, ${ONLY_BY_RADIO}.`;
     case 'down':
-      return 'Your relay is offline. Messages cannot leave this device until it is back. Check the endpoint on the connection screen.';
+      return `Your relay is offline. Until it is back, ${ONLY_BY_RADIO}. Check the endpoint on the connection screen.`;
     case 'unconfigured':
-      return 'No relay is configured, so messages cannot leave this device. Ask your relay operator for a supported WSS endpoint, then set it on the connection screen.';
+      return `No relay is configured, so ${ONLY_BY_RADIO}. Ask your relay operator for a supported WSS endpoint, then set it on the connection screen.`;
   }
+}
+
+/**
+ * One radio on the identity screen. The node reports three states: off, on, and linked. The others
+ * are what a person has to be told around them: nothing reported yet, an answer still pending, or a
+ * refusal.
+ */
+export type RadioStateName =
+  | 'starting'
+  | 'off'
+  | 'refused'
+  | 'turningOn'
+  | 'turningOff'
+  | 'on'
+  | 'linked';
+
+/**
+ * Which state a radio is in. What the person asked for stands until it is answered, so the switch
+ * stays where they put it while Android shows its permission request. After that only the node's
+ * report counts.
+ */
+export function radioState(
+  reported: 'disabled' | 'enabled' | 'active' | undefined,
+  asked: boolean | undefined,
+  refused: boolean,
+): RadioStateName {
+  if (asked != null) {
+    return asked ? 'turningOn' : 'turningOff';
+  }
+  switch (reported) {
+    case 'active':
+      return 'linked';
+    case 'enabled':
+      return 'on';
+    case 'disabled':
+      return refused ? 'refused' : 'off';
+    case undefined:
+      return 'starting';
+  }
+}
+
+export interface RadioView {
+  /** Font Awesome glyph name, or null when the radio is simply off and there is nothing to mark. */
+  glyph: string | null;
+  label: string;
+  tone: 'quiet' | 'moving' | 'confirmed' | 'failed';
+  /** Where the switch sits. */
+  on: boolean;
+  /** True while a tap has nothing to act on: no node yet, or the last tap is still being answered. */
+  locked: boolean;
+}
+
+/**
+ * On and linked are kept as far apart as the encoding allows. iOS never says whether it let a radio
+ * run, so "on" means switched on and no more, and it gets the hollow ring that also marks a message
+ * nobody carries yet. Only a linked phone earns the confirmed tone.
+ */
+export function radioView(state: RadioStateName): RadioView {
+  switch (state) {
+    case 'starting':
+      return {glyph: 'hourglass-half', label: 'still starting', tone: 'quiet', on: false, locked: true};
+    case 'off':
+      return {glyph: null, label: 'off', tone: 'quiet', on: false, locked: false};
+    case 'refused':
+      return {glyph: 'exclamation-circle', label: 'still off', tone: 'failed', on: false, locked: false};
+    case 'turningOn':
+      return {glyph: 'hourglass-half', label: 'turning on', tone: 'moving', on: true, locked: true};
+    case 'turningOff':
+      return {glyph: 'hourglass-half', label: 'turning off', tone: 'moving', on: false, locked: true};
+    case 'on':
+      return {glyph: 'circle-o', label: 'on, no phone linked', tone: 'quiet', on: true, locked: false};
+    case 'linked':
+      return {glyph: 'link', label: 'linked to a phone', tone: 'confirmed', on: true, locked: false};
+  }
+}
+
+/**
+ * Why a radio did not switch, said under that radio. A refused Android permission is named the way
+ * Android's own settings name it, because that is the only name a person can look for. Any other
+ * reason is passed on as the phone gave it.
+ */
+export function radioRefusal(on: boolean, failure: {message: string; permission?: string}): string {
+  if (failure.permission != null) {
+    const shown =
+      failure.permission === 'android.permission.ACCESS_FINE_LOCATION' ? 'Location' : 'Nearby devices';
+    return `${shown} permission is off. Enable it in Settings, then try again.`;
+  }
+  return `Did not switch ${on ? 'on' : 'off'}: ${failure.message}`;
 }
 
 /**
  * How a peer is reachable right now, in the vocabulary this build can honestly use.
  *
- * There is no direct-radio state, because the React Native Hop SDK ships no Bluetooth or
- * local-network bearer: claiming "nearby" would be a lie. When a radio bearer lands, `direct` joins
- * this union and gets its own silhouette.
+ * There is no direct-radio state. The node reports a radio link per radio, never per person, so
+ * the app cannot say that a given contact is the phone in range: claiming "nearby" for them would
+ * be a guess. If the node ever names the linked peer, `direct` joins this union and gets its own
+ * silhouette.
  */
 export type ReachKind = 'relay' | 'norelay';
 

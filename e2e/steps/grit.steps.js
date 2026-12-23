@@ -432,6 +432,91 @@ Then('the relay indicator says it is not configured', async () => {
   }
 });
 
+// --------------------------------------------------------------------------------------------
+// radios
+// --------------------------------------------------------------------------------------------
+
+// By the name on the row. The ids sit inside by.id() calls because that is what testids.test.js
+// reads to check the app still renders them.
+const RADIOS = {
+  Bluetooth: {
+    toggle: () => element(by.id('identity-radio-ble-switch')),
+    line: () => element(by.id('identity-radio-ble-state')),
+  },
+  'Local network': {
+    toggle: () => element(by.id('identity-radio-lan-switch')),
+    line: () => element(by.id('identity-radio-lan-state')),
+  },
+};
+
+/**
+ * Wait until a radio's line reads as expected, then hold the switch to it. The switch moves the
+ * moment it is tapped, so on its own it proves a tap. The line reads "turning on" until the node has
+ * answered and the choice is saved, so it is the evidence, and a relaunch after it is not a race.
+ */
+const expectRadio = async (name, on, wanted) => {
+  const deadline = Date.now() + TIMEOUT;
+  let line = '';
+  while (Date.now() < deadline) {
+    const attrs = await RADIOS[name].line().getAttributes();
+    line = String(attrs.text || attrs.label || '').trim();
+    if (wanted.test(line)) {
+      await detoxExpect(RADIOS[name].toggle()).toHaveToggleValue(on);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const reason = await textOf('identity-radio-error').catch(() => 'no reason on screen');
+  throw new Error(`${name} never read ${on ? 'on' : 'off'}; its line says ${JSON.stringify(line)} (${reason})`);
+};
+
+const expectRadioOff = (name) => expectRadio(name, false, /^off$/);
+
+When('I go to the radio switches', async () => {
+  await tap('open-identity');
+  await waitFor(element(by.id('screen-identity'))).toBeVisible().withTimeout(TIMEOUT);
+  // Short and slow on purpose. A longer swipe coasts after the finger lifts, and was measured
+  // carrying the Bluetooth row under the header while the next tap was already on its way.
+  for (let i = 0; i < 8; i += 1) {
+    try {
+      await detoxExpect(RADIOS['Local network'].line()).toBeVisible();
+      break;
+    } catch (e) {
+      await element(by.id('identity-scroll')).swipe('up', 'slow', 0.12);
+    }
+  }
+});
+
+When('I switch {string} on', async (name) => {
+  await RADIOS[name].toggle().tap();
+});
+
+When('I switch {string} off', async (name) => {
+  await RADIOS[name].toggle().tap();
+});
+
+Then('{string} is on', async (name) => {
+  // Either word for on. No second phone is part of this suite, but one in the room may link, and
+  // that is the radio working rather than a failure.
+  await expectRadio(name, true, /^(on, no phone linked|linked to a phone)$/);
+});
+
+Then('{string} is off', async (name) => {
+  await expectRadioOff(name);
+});
+
+Then('both radios are off', async () => {
+  await expectRadioOff('Bluetooth');
+  await expectRadioOff('Local network');
+});
+
+When('I relaunch the app', async () => {
+  // delete: false keeps the stores, so what comes back is what the app remembered.
+  const detox = require('detox');
+  await detox.device.launchApp({newInstance: true, delete: false});
+  await waitFor(element(by.id('screen-conversations'))).toBeVisible().withTimeout(TIMEOUT);
+});
+
 When('I open add contact', async () => {
   await tap('empty-add-contact');
   await waitFor(element(by.id('screen-add-contact'))).toBeVisible().withTimeout(TIMEOUT);

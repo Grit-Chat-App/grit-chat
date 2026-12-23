@@ -414,6 +414,27 @@ showing when it was compacted, so the delivery assertion could not pass until th
 
 This is a simulator result. No handset has run the 0.0.4 packages.
 
+### 2026-12-23: the radio switches
+
+The identity screen has a switch for Bluetooth and one for the local network. Both are off until a
+person switches one on, and the choice is remembered across launches. Two scenarios pin that
+against the live node on the same simulator, run headless:
+
+```
+npx detox test --configuration ios.sim.debug --headless -- --profile unattended
+18 scenarios (18 passed)
+109 steps (109 passed)
+```
+
+Each was watched failing first. With the choice never saved, the first stops after the relaunch.
+With the Bluetooth row wired to the local network, the second stops.
+
+"On" is as far as this goes. No radio has linked two phones in this suite and none has carried a
+message: that needs a second phone in range. A refused permission is Android's, and Android has
+not run. The linked, refused, switching and still starting states were drawn on the real screen
+from stand-in data. The full profile now holds nineteen scenarios and one hundred sixteen steps,
+counted by a dry run.
+
 ## Location on a simulator: what cannot be proven, and the evidence
 
 The GPS READ cannot be driven on this simulator. CoreLocation never delivers a fix to the app

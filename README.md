@@ -43,7 +43,7 @@ production relay fleet remains unproven. The Pixel receipt screen was read from 
 no physical iPhone screenshot was captured.
 
 The recorded channel and direct message results predate the published 0.0.4 packages. On those
-packages the simulator suite passes without its voice note scenario (16 scenarios, recorded in
+packages the simulator suite passes without its voice note scenario (18 scenarios, recorded in
 `PATH.md`). They have not yet been verified on physical handsets.
 
 ## Working path

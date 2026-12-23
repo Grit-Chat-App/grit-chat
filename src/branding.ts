@@ -23,19 +23,33 @@ export const Branding = {
     'You have an address. Nobody else has it until you show it to them, or they show you theirs.',
 
   /**
-   * Honest transport summary. Every clause here is a fact about this build, not a roadmap: the React
-   * Native Hop SDK ships no Bluetooth or local-network bearer, so a relay is the only way a message
-   * leaves this device, and nothing is discovered automatically.
+   * Honest transport summary. Every clause here is a fact about this build, not a roadmap: a relay
+   * carries messages, and so do Bluetooth and the local network once a person switches them on. A
+   * radio links to whichever phone is there and says nothing about whose it is.
    */
   transportReality:
-    'No phone number, no account, no server that can read your messages. This build reaches other ' +
-    'devices through a relay only: the React Native Hop SDK ships no Bluetooth or local-network ' +
-    'bearer yet, so nobody is discovered automatically and a peer is reached by knowing its address.',
+    'No phone number, no account, no server that can read your messages. Messages leave this device ' +
+    'through a relay, and over Bluetooth or the local network when you switch them on. A radio ' +
+    'links to whichever phone it finds, so you still reach a person by knowing their address.',
+
+  /**
+   * What each radio is for. "For" and never "reaches": switching a radio on only starts it, and a
+   * linked phone is the first sign that it works.
+   */
+  radioBluetooth: 'For phones close by. No network needed.',
+  radioLocalNetwork: 'For phones on the same Wi-Fi. No internet needed.',
+
+  /**
+   * Said under a radio that is on with nobody linked. iOS shows its own request the first time a
+   * radio starts and never tells the app what was answered, so a refusal there looks exactly like a
+   * radio with nobody around.
+   */
+  radioIosHint: 'If you told iOS no, allow it for Grit Chat in Settings.',
 
   /** Shown when no relay endpoint is configured. There is deliberately no default to fall back to. */
   relayUnconfigured:
-    'No relay configured, so messages cannot leave this device. Set a relay endpoint below, or ' +
-    'build with GRIT_RELAY_URL set.',
+    'No relay configured, so messages leave this device only through a phone linked over Bluetooth ' +
+    'or the local network. Set a relay endpoint below, or build with GRIT_RELAY_URL set.',
 
   /**
    * What relay "carrying" does and does not mean. The bearer moves opaque bytes and cannot read the
