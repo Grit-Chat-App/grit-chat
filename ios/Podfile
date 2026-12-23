@@ -36,5 +36,21 @@ target 'GritChat' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # Xcode 27 refuses to build any target whose deployment target is below iOS 15.0, where Xcode 26
+    # only warned. Three resource bundle targets from third-party pods still declare 9.0, 12.4 and
+    # 13.4, so the whole workspace fails before a single file compiles. Every pod target below the
+    # app's own floor is raised to that floor: the app cannot be installed below it, so the lower
+    # values never described anything real.
+    app_floor = Gem::Version.new('16.0')
+    installer.pods_project.targets.each do |pod_target|
+      pod_target.build_configurations.each do |build_configuration|
+        declared = build_configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        next if declared.nil?
+        if Gem::Version.new(declared) < app_floor
+          build_configuration.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = app_floor.to_s
+        end
+      end
+    end
   end
 end
