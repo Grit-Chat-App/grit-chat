@@ -1,7 +1,8 @@
 # GritChat CI gate.
 #
-# The app is the React Native tree. What a macOS runner can honestly verify of it: the harness
-# package builds against the vendored Hop SDK pin, the TypeScript typechecks, the unit suite passes,
+# The app is the React Native tree. What CI can honestly verify of it: the harness package builds
+# against the published Hop SDK, the iOS app builds for the simulator and the Android app assembles
+# in Release against the published Hop packages, the TypeScript typechecks, the unit suite passes,
 # and the committed app icon rasters still match the SVG they are generated from. The Detox end to
 # end suite needs a booted simulator and a live relay and runs locally per PATH.md; it has never
 # been a CI step and pretending otherwise would add a leg that cannot fail for the right reasons.
@@ -37,11 +38,9 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
-      - name: Materialize the vendored Hop Android repository
-        run: bash scripts/fetch-android-hop-maven.sh
-      - name: Compile Android Kotlin
+      - name: Build Android release
         working-directory: android
-        run: ./gradlew :app:compileDebugKotlin
+        run: ./gradlew :app:assembleRelease
 
   build-typecheck-test:
     # macos-26 is the current GA Apple Silicon (arm64) macOS runner image
@@ -72,27 +71,7 @@ jobs:
           xcodebuild -version
           swift --version
 
-      # The Hop SDK is a path dependency (vendor/hop-sdk-dev) whose binary
-      # payload is committed as ONE zip (no second copy of a 43 MB artifact in
-      # git), and SwiftPM's binaryTarget(path:) needs it unzipped inside the
-      # package. Materializing it is therefore a build prerequisite, not a
-      # local convenience: without this step `swift build` fails with
-      # "local binary target 'CHop' ... does not contain a binary artifact",
-      # which is exactly how this branch was red before the cutover.
-      #
-      # The checksum is asserted against the provenance recorded in
-      # ios/hop-pods/README.md, so a swapped or truncated artifact fails here
-      # loudly instead of linking something nobody vetted.
-      - name: Materialize the vendored xcframework
-        run: |
-          set -o pipefail
-          echo "a88b346646ceb34164d45ec32554e6a4b10a9efab09fd6ea1e31baf89b0539eb  vendor/libhop-main-54a2e82.xcframework.zip" | shasum -a 256 -c -
-          bash vendor/hop-sdk-dev/scripts/fetch-framework.sh
-          test -d vendor/hop-sdk-dev/Frameworks/libhop.xcframework
-
-      # The proof harness is the only Swift target left. Building it proves
-      # the vendored pin still resolves and links; a broken vendor tree fails
-      # here instead of in the middle of a proof run.
+      # Build the harness against the published Swift package.
       - name: Build the proof harness
         run: swift build -c release
 
@@ -103,6 +82,13 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Install iOS pods
+        working-directory: ios
+        run: pod install
+
+      - name: Build iOS release simulator
+        run: xcodebuild -workspace ios/GritChat.xcworkspace -scheme GritChat -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
       # Typecheck is its own step so a type error is attributable on its own
       # rather than buried in a test run.

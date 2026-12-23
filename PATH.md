@@ -165,10 +165,9 @@ was met, not instead of it.
 
 ### The Hop Android artifact
 
-`sh.hop:hop:0.0.5`, built by `sdk/android/build-aar-dev.sh` from hop main `54a2e82`, the SAME commit
-the iOS artifacts came from, so one C ABI (6) serves both platforms. Vendored as one archive with a
-checksum gate, provenance and revert plan in `vendor/README-android-artifact.md`. It is unsigned,
-published nowhere, and **shipping Android needs a real release**, exactly as channels do on iOS.
+The recorded Android results used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`. The current
+app uses `@hop-mesh/react-native` 0.0.4 from the hopmesh/hop GitHub release. The existing handset
+results do not establish behavior on that published package.
 
 ### Two Android parity defects, found by looking at the screen
 
@@ -468,11 +467,9 @@ duration back on the bubble, with evidence. Not before.
 
 ## Rung 1c, channels (hps://): passed, both directions
 
-Channels reached React Native in hop PR #62 (C ABI 5 to 6). No published `hop-sdk-apple` release
-carries them, so this branch pins local development artifacts built from hop main `54a2e82`. What
-they are, how they were verified, and how to rebuild or revert them: `ios/hop-pods/README.md`.
-**Shipping Grit Chat with channels requires a new published hop-sdk-apple release, which does not
-exist yet.**
+Channels reached React Native in hop PR #62 (C ABI 5 to 6). This recorded run used development
+artifacts from hop main `54a2e82`. The current dependency is the 0.0.4 React Native package from
+the hopmesh/hop GitHub release; this run does not verify that package.
 
 The command:
 
@@ -557,8 +554,8 @@ host to retain a member and publishes again, and that second post is the one del
   publication reached the app, which persisted it with the verified writer address. Both halves are
   single content-key-encrypted publications flooded once through a relay, between two independent
   nodes.
-- The ABI 6 pairing links and runs: the app builds against the dev pods, and `hop_abi_version()`
-  in the vendored framework probes as 6 with `hop_hps_register` and `hop_relay_add` present.
+- The ABI 6 pairing linked and ran in this recorded build: `hop_abi_version()` returned 6 with
+  `hop_hps_register` and `hop_relay_add` present.
 
 ### What it still does not prove
 
@@ -715,8 +712,8 @@ you to run `burnchat-smoke` again; if a message needs proving, this ladder is th
 - **Channel moderation.** The round trip is proven (rung 1c on the simulator, rung 2 on the
   handset); invites, approval and revocation are wired in the seam and unexercised beyond the
   suite's scenarios, and no moderation UI exists.
-- **A published SDK.** Channels run on locally built dev artifacts (hop main `54a2e82`), not on any
-  released `hop-sdk-apple`. That release does not exist yet.
+- **The published 0.0.4 packages.** These recorded channel runs used earlier development artifacts,
+  not the current release.
 
 One rule for anyone re-running the ladder: **the Detox suite and a staged device relay must never
 hold port 18765 at the same time.** A relay left up during a suite run fails every relay scenario
@@ -745,5 +742,4 @@ are stored in the private evidence record at
 
 The React Native SDK exports a relay pool and no mobile BLE or LAN bearer implementation.
 `src/hop/relayBearer.ts` is the only transport implementation. Radio discovery requires source
-implementation before it can be claimed. Channels remain blocked for release by the missing
-published ABI 6 SDK.
+implementation before it can be claimed. These results do not verify the published 0.0.4 packages.

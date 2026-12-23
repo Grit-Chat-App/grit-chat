@@ -14,7 +14,7 @@
 //   6. Dial the relay, async: an unreachable relay must not stop the app from working, and its state
 //      is reported honestly on screen instead.
 //
-// Channels: hps:// landed through the bridge at ABI 6 (vendored dev SDK from hop main 54a2e82).
+// Channels use the React Native package from the hopmesh/hop GitHub release.
 // The seam exposes host/join/publish/leave beside one-to-one send, exactly as promised below.
 // A group message is a single content-key-encrypted publication flooded once, so there is no
 // per-recipient delivery state and no hps status query; revocation is key rotation, and the UI
