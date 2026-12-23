@@ -18,7 +18,7 @@ is the only file that changes when the SDK surface moves.
 | `src/` | The app: screens, stores, seam, design system, unit-tested pure logic. |
 | `ios/` | The React Native Xcode project. |
 | `Sources/GritRelayNode/` | The proof harness. Not a product feature: it is the second, independent Hop node for the proof ladder in `PATH.md`. |
-| `e2e/` | The Detox suite: 14 scenarios, 83 steps, every scenario class sabotage-proven. |
+| `e2e/` | The Detox suite: 17 scenarios, 98 steps, every scenario class sabotage-proven. |
 
 ## Status, honestly
 
@@ -35,13 +35,14 @@ operator evidence record.
 
 ## Limits
 
-The React Native SDK carries this result over a relay. It currently has no Bluetooth or LAN bearer,
-so radio discovery and direct local transport remain unproven. The production relay fleet remains
-unproven. The Pixel receipt screen was read from physical hardware; no physical iPhone screenshot
-was captured.
+This result was carried over a relay. The 0.0.4 package ships Bluetooth and local network bearers
+(`setBearerEnabled`), and the app does not turn them on yet, so radio discovery and direct local
+transport remain unproven. The production relay fleet remains unproven. The Pixel receipt screen
+was read from physical hardware; no physical iPhone screenshot was captured.
 
-The recorded channel and direct message results predate the published 0.0.4 packages. Those
-packages have not yet been verified on physical handsets.
+The recorded channel and direct message results predate the published 0.0.4 packages. On those
+packages the simulator suite passes without its voice note scenario (16 scenarios, recorded in
+`PATH.md`). They have not yet been verified on physical handsets.
 
 ## Working path
 

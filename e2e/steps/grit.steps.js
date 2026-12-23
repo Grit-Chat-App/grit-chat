@@ -263,13 +263,23 @@ When('I send {string}', async (body) => {
   await tap('chat-send');
 });
 
+// The message row carries the COMPACT wording from src/design/status.ts
+// (compactOutboundDeliveryText and compactInboundDeliveryText), and has since the row was
+// compacted: "Sending", "Waiting for delivery", "Delivered · N hops", "Received · N hops". These
+// steps asserted the older detailed wording ("accepted, nobody carrying it yet", "delivered via N
+// hops", "N hops to reach you") for a while after that, so the signature delivery assertion below
+// could not pass and nothing ran it in CI to say so. The detailed sentences still exist behind the
+// row's disclosure; the row itself is what a person reads first, so it is what these steps read.
+const LIVE_OUTBOUND = /^(Sending|Waiting for delivery|Delivered( · \d+ hops?)?)$/;
+
 Then('the message shows it is in flight', async () => {
   // What the protocol said, not a hopeful checkmark: at this point the bundle is accepted and is
   // travelling. Delivered is the terminal state, asserted next, and this step exists so a message
-  // that rendered nothing at all cannot pass as "not yet delivered".
+  // that rendered nothing at all cannot pass as "not yet delivered". "Not delivered" is the one
+  // outbound wording this refuses.
   await waitFor(element(by.id('message-trace-0-label'))).toExist().withTimeout(TIMEOUT);
   const label = await textOf('message-trace-0-label');
-  if (!/sending|accepted|carried|delivered/.test(label)) {
+  if (!LIVE_OUTBOUND.test(label)) {
     throw new Error(`trace does not name a live delivery state: ${JSON.stringify(label)}`);
   }
 });
@@ -278,7 +288,7 @@ Then('it is delivered via {int} hops', async (hops) => {
   // Two nodes over one relay is exactly two hops: app to relay, relay to listener. This is the
   // signature assertion of the suite: the hop count is the product's proof that the message
   // physically travelled, and it is asserted against the number the scenario named, not a shape.
-  const expected = `delivered via ${hops} hops`;
+  const expected = `Delivered · ${hops} ${hops === 1 ? 'hop' : 'hops'}`;
   const deadline = Date.now() + DELIVERY_TIMEOUT;
   let label = '';
   while (Date.now() < deadline) {
@@ -463,7 +473,7 @@ When('I record a voice note for {int} seconds', async (seconds) => {
 Then('the voice note shows it is in flight', async () => {
   await waitFor(element(by.id('message-trace-0-label'))).toExist().withTimeout(TIMEOUT);
   const label = await textOf('message-trace-0-label');
-  if (!/sending|accepted|carried|delivered/.test(label)) {
+  if (!LIVE_OUTBOUND.test(label)) {
     throw new Error(`trace does not name a live delivery state: ${JSON.stringify(label)}`);
   }
 });
@@ -517,8 +527,9 @@ Then('the photo renders', async () => {
 });
 
 Then('its trace shows the hops it took', async () => {
+  // At least one hop: a photo that crossed a relay cannot report zero.
   const label = await textOf('message-trace-0-label');
-  if (!/hops to reach you/.test(label)) {
+  if (!/^Received · [1-9]\d* hops?$/.test(label)) {
     throw new Error(`inbound trace does not name the route: ${JSON.stringify(label)}`);
   }
 });
