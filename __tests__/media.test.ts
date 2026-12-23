@@ -68,6 +68,7 @@ describe('seam media handling', () => {
 
   class MediaFakeNode {
     sent: {to: string; contentType?: string; body: unknown}[] = [];
+    async setBearerEnabled(): Promise<void> {}
     private handler: ((m: unknown) => void | Promise<void>) | null = null;
     async address(): Promise<string> {
       return ADDR_A;

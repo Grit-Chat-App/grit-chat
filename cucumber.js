@@ -28,4 +28,15 @@ module.exports = {
     formatOptions: { snippetInterface: 'async-await' },
     timeout: 120000,
   },
+  // The full profile with nobody at the Mac: a headless simulator, no window, no dialogs answered.
+  // It leaves out the one scenario that records from the Mac's microphone, because macOS asks its
+  // owner for that access and an unanswered request blocks the recording for the whole timeout.
+  unattended: {
+    require: ['e2e/support/**/*.js', 'e2e/steps/**/*.js'],
+    paths: ['e2e/features/**/*.feature'],
+    tags: 'not @needs-gps and not @needs-host-microphone',
+    format: ['progress-bar', 'summary'],
+    formatOptions: { snippetInterface: 'async-await' },
+    timeout: 120000,
+  },
 };

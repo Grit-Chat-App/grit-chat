@@ -14,7 +14,7 @@
 //   6. Dial the relay, async: an unreachable relay must not stop the app from working, and its state
 //      is reported honestly on screen instead.
 //
-// Channels: hps:// landed through the bridge at ABI 6 (vendored dev SDK from hop main 54a2e82).
+// Channels use the React Native package from the hopmesh/hop GitHub release.
 // The seam exposes host/join/publish/leave beside one-to-one send, exactly as promised below.
 // A group message is a single content-key-encrypted publication flooded once, so there is no
 // per-recipient delivery state and no hps status query; revocation is key rotation, and the UI
@@ -250,6 +250,15 @@ export class GritSeam {
         // overridden by the build-time value, which is why this is not a plain ?? chain.
         resolveRelayUrl(await deps.kv.getItem(RELAY_URL_KEY), deps.relayUrl ?? null),
       );
+
+      // The native package registers its Bluetooth and local network bearers when the node opens
+      // and leaves each one enabled wherever the host already has what it needs: the Info.plist
+      // keys on iOS, and on Android no runtime permission at all for the local network before
+      // API 37. An enabled bearer starts with the pump. This app carries messages over the relay
+      // only, so both are switched off here, before the pump starts.
+      for (const radio of ['ble', 'lan'] as const) {
+        await node.setBearerEnabled(radio, false);
+      }
 
       node.onMessage(async (m) => {
         const contentType = m.contentType ?? 'text/plain';

@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "hop-sdk-apple",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/hopmesh/hop-sdk-apple",
+      "state" : {
+        "revision" : "90c87cdf64521f5afe64a989f34348c777a047cd",
+        "version" : "0.0.4"
+      }
+    }
+  ],
+  "version" : 2
+}

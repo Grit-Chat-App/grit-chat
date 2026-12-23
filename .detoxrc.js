@@ -69,7 +69,13 @@ module.exports = {
       // The named simulator the whole proof ladder runs on. Pinned by id because simctl creates a
       // new device if a name matches nothing, which would silently run the suite on an iPhone 16
       // with different chrome.
-      device: { id: '40E844EA-723C-430F-ADFE-F8C29AA21722' },
+      //
+      // The id moved on 2026-12-23. The device the recorded rungs ran on,
+      // 40E844EA-723C-430F-ADFE-F8C29AA21722, no longer exists on the proof Mac, so the suite could
+      // not start at all. This one is the same model, an iPhone 17 Pro, created on the iOS 27.0
+      // runtime and named GritChat-Suite. e2e/support/world.js reads this id for its simctl calls,
+      // so the pin has to name a device that exists; a --device-name override is not enough.
+      device: { id: '8B830707-B2FB-4342-A61E-0BA3AA1B26B5' },
     },
     emulator: {
       type: 'android.emulator',

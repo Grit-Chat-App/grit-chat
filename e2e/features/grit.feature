@@ -58,7 +58,10 @@ Feature: Grit Chat on one iPhone simulator
     When the channel peer joins and I publish "dawn flag goes up"
     Then the reply arrives with its writer
 
-  @needs-relay
+  # Records through the simulator's audio input, which is the Mac's microphone. macOS asks its
+  # owner for microphone access for the simulator the first time, and an unanswered request blocks
+  # the recording until this step times out. The unattended profile leaves this scenario out.
+  @needs-relay @needs-host-microphone
   Scenario: A voice note I record is delivered
     Given a relay and a listening peer
     When I add that peer as "the listener"

@@ -16,10 +16,9 @@ is the only file that changes when the SDK surface moves.
 | Path | What it is |
 |---|---|
 | `src/` | The app: screens, stores, seam, design system, unit-tested pure logic. |
-| `ios/` | The React Native Xcode project, plus dev CocoaPods pinned in `ios/hop-pods/`. |
+| `ios/` | The React Native Xcode project. |
 | `Sources/GritRelayNode/` | The proof harness. Not a product feature: it is the second, independent Hop node for the proof ladder in `PATH.md`. |
-| `vendor/` | Dev-pinned Hop artifacts (SDK tarball, xcframework, local SwiftPM package), all built from hop main `54a2e82`. |
-| `e2e/` | The Detox suite: 14 scenarios, 83 steps, every scenario class sabotage-proven. |
+| `e2e/` | The Detox suite: 17 scenarios, 98 steps, every scenario class sabotage-proven. |
 
 ## Status, honestly
 
@@ -36,14 +35,15 @@ operator evidence record.
 
 ## Limits
 
-The React Native SDK carries this result over a relay. It currently has no Bluetooth or LAN bearer,
-so radio discovery and direct local transport remain unproven. The production relay fleet remains
-unproven. The Pixel receipt screen was read from physical hardware; no physical iPhone screenshot
-was captured.
+This result was carried over a relay. The 0.0.4 package ships Bluetooth and local network bearers
+(`setBearerEnabled`) and starts them on its own wherever the host already allows it. The app
+switches both off before its node starts and has no control to turn them on yet, so radio discovery
+and direct local transport remain unproven. The production relay fleet remains unproven. The Pixel
+receipt screen was read from physical hardware; no physical iPhone screenshot was captured.
 
-Channels run on locally built ABI 6 artifacts because no published `hop-sdk-apple` release carries
-them, so channels cannot ship until one does. Direct messages are unaffected: they work on the
-published `v0.0.2` SDK.
+The recorded channel and direct message results predate the published 0.0.4 packages. On those
+packages the simulator suite passes without its voice note scenario (16 scenarios, recorded in
+`PATH.md`). They have not yet been verified on physical handsets.
 
 ## Working path
 
@@ -56,25 +56,22 @@ npx tsc --noEmit && npx jest
 npx detox test --configuration ios.sim.debug -- --profile full
 ```
 
-CI builds the harness, typechecks, and runs the unit suite. The Detox suite needs a simulator and
-a live relay and runs locally, per `PATH.md`.
+CI builds the harness and both release apps, typechecks, and runs the unit suite. The Detox suite
+needs a simulator and a live relay and runs locally, per `PATH.md`.
 
 ## The dependency seam, and how it is meant to change
 
-Today the seam sits on `@hop-mesh/react-native` (vendored dev tarball, ABI 6). When a published
-`hop-sdk-apple` release ships ABI 6, the vendored artifacts in `vendor/` and `ios/hop-pods/`
-revert to published pins and channels can ship. Until then the dev pins are documented where they
-live, with provenance and a revert plan.
+The seam uses `@hop-mesh/react-native` 0.0.4 installed from the
+[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.4). The Swift
+harness uses `hop-sdk-apple` 0.0.4.
 
 ## Licence
 
 Grit Chat's own code is licensed under the **Apache License, Version 2.0**. The full text is in
 [`LICENSE`](LICENSE), and `Copyright 2026 Grit Chat LLC`.
 
-The tree also carries vendored Hop components, under `vendor/` and `ios/hop-pods/`. Those are Hop
-Mesh, LLC's work rather than Grit Chat LLC's, they are also Apache-2.0, and each keeps its own
-licence file where it sits. [`NOTICE`](NOTICE) lists every one of them with its copyright holder and
-the path to its licence.
+Hop dependencies are Hop Mesh, LLC's work rather than Grit Chat LLC's and are licensed separately.
+[`NOTICE`](NOTICE) records their attribution.
 
 Apache-2.0 section 6 grants no trademark rights, and nothing here grants any right to the Grit Chat
 name or marks.

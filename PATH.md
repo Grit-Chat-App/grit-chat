@@ -165,10 +165,9 @@ was met, not instead of it.
 
 ### The Hop Android artifact
 
-`sh.hop:hop:0.0.5`, built by `sdk/android/build-aar-dev.sh` from hop main `54a2e82`, the SAME commit
-the iOS artifacts came from, so one C ABI (6) serves both platforms. Vendored as one archive with a
-checksum gate, provenance and revert plan in `vendor/README-android-artifact.md`. It is unsigned,
-published nowhere, and **shipping Android needs a real release**, exactly as channels do on iOS.
+The recorded Android results used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`. The current
+app uses `@hop-mesh/react-native` 0.0.4 from the hopmesh/hop GitHub release. The existing handset
+results do not establish behavior on that published package.
 
 ### Two Android parity defects, found by looking at the screen
 
@@ -357,6 +356,41 @@ out-of-process system UI Detox cannot tap (the send path after it is unit tested
 are proven from a second node); the camera DECODE path needs a real camera, which a simulator does
 not have. Nothing on Android, nothing on a handset, nothing on a radio.
 
+### 2026-12-23: the suite on the published 0.0.4 packages
+
+The app on `@hop-mesh/react-native` 0.0.4, `grit-relay-node` on `hop-sdk-apple` 0.0.4 and a relay
+built from the hop `v0.0.4` tag, on an iPhone 17 Pro simulator on iOS 27.0, run headless with
+nobody at the Mac:
+
+```
+npx detox test --configuration ios.sim.debug --headless -- --profile unattended
+16 scenarios (16 passed)
+91 steps (91 passed)
+```
+
+The run used the repository's configuration with one difference: the app was installed from a copy
+on the internal disk, because the simulator refuses to install an app from the network mount that
+checkout sat on.
+
+`unattended` is the full profile without the voice note scenario. That scenario records through
+the simulator's audio input, which is the Mac's microphone, and macOS asks the Mac's owner for
+that access. It reached no result on 0.0.4. The full profile holds seventeen scenarios and ninety
+eight steps today, not the fourteen and eighty three this section opens with.
+
+Three things had to change before the suite could start at all on a Mac whose only Xcode is 27.3:
+
+- Built with the iOS 27 SDK, the app was killed two seconds after launch on iOS 27:
+  `UIScene life cycle is required for apps built with this SDK`. The app now uses the scene life
+  cycle. The same refusal would have met a handset build.
+- Xcode 27 refuses any pod target below iOS 15.0. The Podfile raises those to the app's own floor.
+- The simulator the configuration pinned no longer existed. It pins a new one of the same model.
+
+The trace steps read the compact row wording now: `Delivered · 2 hops` and `Received · 2 hops`.
+They still asserted the detailed wording quoted in the table above, which the message row stopped
+showing when it was compacted, so the delivery assertion could not pass until they moved.
+
+This is a simulator result. No handset has run the 0.0.4 packages.
+
 ## Location on a simulator: what cannot be proven, and the evidence
 
 The GPS READ cannot be driven on this simulator. CoreLocation never delivers a fix to the app
@@ -468,11 +502,9 @@ duration back on the bubble, with evidence. Not before.
 
 ## Rung 1c, channels (hps://): passed, both directions
 
-Channels reached React Native in hop PR #62 (C ABI 5 to 6). No published `hop-sdk-apple` release
-carries them, so this branch pins local development artifacts built from hop main `54a2e82`. What
-they are, how they were verified, and how to rebuild or revert them: `ios/hop-pods/README.md`.
-**Shipping Grit Chat with channels requires a new published hop-sdk-apple release, which does not
-exist yet.**
+Channels reached React Native in hop PR #62 (C ABI 5 to 6). This recorded run used development
+artifacts from hop main `54a2e82`. The current dependency is the 0.0.4 React Native package from
+the hopmesh/hop GitHub release; this run does not verify that package.
 
 The command:
 
@@ -557,8 +589,8 @@ host to retain a member and publishes again, and that second post is the one del
   publication reached the app, which persisted it with the verified writer address. Both halves are
   single content-key-encrypted publications flooded once through a relay, between two independent
   nodes.
-- The ABI 6 pairing links and runs: the app builds against the dev pods, and `hop_abi_version()`
-  in the vendored framework probes as 6 with `hop_hps_register` and `hop_relay_add` present.
+- The ABI 6 pairing linked and ran in this recorded build: `hop_abi_version()` returned 6 with
+  `hop_hps_register` and `hop_relay_add` present.
 
 ### What it still does not prove
 
@@ -715,8 +747,8 @@ you to run `burnchat-smoke` again; if a message needs proving, this ladder is th
 - **Channel moderation.** The round trip is proven (rung 1c on the simulator, rung 2 on the
   handset); invites, approval and revocation are wired in the seam and unexercised beyond the
   suite's scenarios, and no moderation UI exists.
-- **A published SDK.** Channels run on locally built dev artifacts (hop main `54a2e82`), not on any
-  released `hop-sdk-apple`. That release does not exist yet.
+- **The published 0.0.4 packages.** These recorded channel runs used earlier development artifacts,
+  not the current release.
 
 One rule for anyone re-running the ladder: **the Detox suite and a staged device relay must never
 hold port 18765 at the same time.** A relay left up during a suite run fails every relay scenario
@@ -743,7 +775,8 @@ are stored in the private evidence record at
 
 ### Limits
 
-The React Native SDK exports a relay pool and no mobile BLE or LAN bearer implementation.
-`src/hop/relayBearer.ts` is the only transport implementation. Radio discovery requires source
-implementation before it can be claimed. Channels remain blocked for release by the missing
-published ABI 6 SDK.
+When these results were recorded, the React Native SDK exported a relay pool and no mobile BLE or
+LAN bearer. The published 0.0.4 package ships both (`setBearerEnabled`). The app does not call it
+yet, so `src/hop/relayBearer.ts` is still the only transport the app uses, and radio discovery
+cannot be claimed until the app turns a bearer on and a handset proves it. These results do not
+verify the published 0.0.4 packages.
