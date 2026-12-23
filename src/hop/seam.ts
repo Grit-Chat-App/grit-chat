@@ -251,6 +251,15 @@ export class GritSeam {
         resolveRelayUrl(await deps.kv.getItem(RELAY_URL_KEY), deps.relayUrl ?? null),
       );
 
+      // The native package registers its Bluetooth and local network bearers when the node opens
+      // and leaves each one enabled wherever the host already has what it needs: the Info.plist
+      // keys on iOS, and on Android no runtime permission at all for the local network before
+      // API 37. An enabled bearer starts with the pump. This app carries messages over the relay
+      // only, so both are switched off here, before the pump starts.
+      for (const radio of ['ble', 'lan'] as const) {
+        await node.setBearerEnabled(radio, false);
+      }
+
       node.onMessage(async (m) => {
         const contentType = m.contentType ?? 'text/plain';
         const media = contentType.startsWith('image/') || contentType.startsWith('audio/');

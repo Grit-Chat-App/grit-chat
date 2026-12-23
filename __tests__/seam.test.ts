@@ -34,6 +34,7 @@ class FakeNode {
   sent: {to: string; body: string; requestAck: boolean}[] = [];
   linkUps: {link: number; role: string}[] = [];
   messageHandler: ((m: unknown) => void | Promise<void>) | null = null;
+  radioCalls: {bearer: string; enabled: boolean; pumpStarted: boolean}[] = [];
   private statusReads = 0;
 
   constructor(private readonly options: FakeNodeOptions = {}) {}
@@ -52,6 +53,9 @@ class FakeNode {
     return true;
   }
   async setName(): Promise<void> {}
+  async setBearerEnabled(bearer: string, enabled: boolean): Promise<void> {
+    this.radioCalls.push({bearer, enabled, pumpStarted: this.started});
+  }
   async send(opts: {to: string; body: string; requestAck?: boolean}): Promise<Uint8Array | null> {
     this.sent.push({to: opts.to, body: opts.body, requestAck: opts.requestAck === true});
     return this.options.sendReturnsNull === true ? null : new Uint8Array([9, 9, 9]);
@@ -236,6 +240,18 @@ describe('starting the node', () => {
     expect(seam.address).toBe(ADDRESS);
     // A listener must exist before the pump runs, or the first inbound message is lost.
     expect(node.messageHandler).not.toBeNull();
+  });
+
+  it('switches Bluetooth and local network off before the pump starts', async () => {
+    const node = new FakeNode();
+    await GritSeam.start(deps(node, keychain(null)));
+    // The package leaves both radios enabled wherever the host already allows them and starts
+    // them with the pump. The unmodified app made local network requests ten seconds after launch.
+    expect(node.radioCalls).toEqual([
+      {bearer: 'ble', enabled: false, pumpStarted: false},
+      {bearer: 'lan', enabled: false, pumpStarted: false},
+    ]);
+    expect(node.started).toBe(true);
   });
 
   it('restores a saved secret instead of minting a new identity', async () => {

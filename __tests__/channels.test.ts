@@ -18,6 +18,7 @@ const PEER = 'DwDmNvpnaZa95JLeHXbVBd5RUgUJWJkE2WB4RZKbRBv2';
 class ChannelFakeNode {
   started = false;
   closed = false;
+  async setBearerEnabled(): Promise<void> {}
   registerReturns: Uint8Array | null = new Uint8Array(0);
   subscribeReturns: Uint8Array | null = new Uint8Array(32);
   publishReturns: Uint8Array | null = new Uint8Array(32).fill(7);
