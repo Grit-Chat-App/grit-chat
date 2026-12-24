@@ -21,11 +21,13 @@
 // WHAT DID NOT CHANGE, and must not:
 //
 // THE COPY RULE THAT GOVERNS THIS FILE: nothing here may claim mesh delivery works today, because it
-// does not. This build has no Bluetooth bearer and no local network bearer, so every message leaves a
-// device through a relay and a relay needs internet. The headline is therefore a claim about what the
-// product is FOR, never about what it currently does, and the honest status sits in the hero rather
-// than buried at the bottom. A shorter page is not a quieter one: the callout moved and got tighter,
-// it did not get softer. If a future build ships a radio bearer, this page changes.
+// is not proven. This build has a Bluetooth bearer and a local network bearer, both off until a
+// person turns them on, and no two handsets have passed a message over either. Every proven message
+// left a device through a relay and a relay needs internet. The headline is therefore a claim about
+// what the product is FOR, never about what it currently does, and the honest status sits in the
+// hero rather than buried at the bottom. A shorter page is not a quieter one: the callout moved and
+// got tighter, it did not get softer. When PATH.md records two handsets passing a message over a
+// radio, this page changes.
 //
 // THE SECOND COPY RULE: Grit Chat is a CONSUMER messaging app. Its job is to be a good chat app that
 // also happens to prove the network. Mine sites, search and rescue, disaster recovery and anything
@@ -35,9 +37,9 @@
 // still credited and linked, because serious infrastructure underneath is the right posture. Grit
 // Chat just does not sell Hop's markets.
 //
-// THE CALL TO ACTION IS A BETA INVITATION. There is no App Store listing, no Play listing, and
-// Android has never been built. No store badges, no download chrome, nothing that implies you can
-// get it today. Where the invitation goes is one value in config.ts.
+// THE CALL TO ACTION IS A BETA INVITATION. There is no App Store listing, no Play listing, and no
+// public Android build. No store badges, no download chrome, nothing that implies you can get it
+// today. Where the invitation goes is one value in config.ts.
 //
 // Feature claims are limited to what src/branding.ts and README.md say is real.
 
@@ -88,7 +90,7 @@ const trace = screens[traceScreen];
 
 <Base
   title={Branding.displayName}
-  description="A messenger for the places your phone gives up. Built on Hop, a delay tolerant mesh protocol. Relay only today, no radio yet."
+  description="A messenger for the places your phone gives up. Built on Hop, a delay tolerant mesh protocol. Relay today. Phone to phone links are in the build, switched off and not yet proven."
   ogImage={ogImage.src}
 >
   <BrandHead slot="head" />
@@ -120,18 +122,18 @@ const trace = screens[traceScreen];
         </p>
 
         {/* The honest status, in the hero and not at the bottom. Tighter than it was, not quieter:
-            30 words, a sodium rule down the side, and it sits above the fold on a laptop. */}
+            37 words, a sodium rule down the side, and it sits above the fold on a laptop. */}
         <aside class="status-note" aria-label="Current status">
           <Icon name="tower-broadcast" size={16} />
           <p>
-            <strong>It doesn&rsquo;t do that yet.</strong> No radio in this build, so every message
-            goes through a relay and a relay needs internet. Device to device is the whole point and
-            it isn&rsquo;t built.
+            <strong>It isn&rsquo;t proven yet.</strong> Bluetooth and local network links are in
+            this build, off until you turn them on, and untested between two phones. Every proven
+            message still goes through a relay, and a relay needs internet.
           </p>
         </aside>
 
         <p class="no-store">
-          Not in any app store. Closed beta, iPhone only, and Android hasn&rsquo;t been built.
+          Not in any app store. Closed beta, iPhone only.
         </p>
       </div>
 
@@ -190,7 +192,8 @@ const trace = screens[traceScreen];
         <div class="trace-notes">
           <p>
             Shape carries the meaning before colour does, so it survives dust, low sun and
-            colourblindness. Every hop today is through a relay, not a phone reaching another phone.
+            colourblindness. Every hop proven so far is through a relay, not a phone reaching
+            another phone.
           </p>
           <p>
             No other messenger can tell you this, because no other messenger has anything to tell
@@ -244,22 +247,24 @@ const trace = screens[traceScreen];
     <div class="shell two-col">
       <div class="prose">
         <h2 id="status-title">Where it is, honestly</h2>
-        <p><strong>There is no radio yet. That is the headline.</strong></p>
+        <p><strong>The radios are in the build and unproven. That is the headline.</strong></p>
         <p>
-          Nothing is discovered automatically and nothing reaches a nearby phone directly. It is not
+          Bluetooth and local network links ship switched off. Turn one on and your phone links to
+          whichever phone it finds. No two handsets have passed a message that way yet, so it is not
           mesh delivery, and we are not going to call it that.
         </p>
 
         <h3>Proven</h3>
         <p>
           A physical iPhone reached a second, independent node through a relay, delivery confirmed
-          and the hop count read off the device.
+          and the hop count read off the device. A Pixel 7 connected to a relay and received a
+          message.
         </p>
 
         <h3>Not proven</h3>
         <p>
-          Radio discovery. Two handsets talking to each other. Android, which has never been built.
-          Channels work but need an SDK release that does not exist yet.
+          Two handsets talking to each other over Bluetooth or the local network. Radio discovery in
+          the field. Android has no automated end to end run.
         </p>
 
         <p class="cta-row">
