@@ -33,13 +33,13 @@ Both carry the same licence:
 
 Where each one's own licence file sits:
 
-  @hop-mesh/react-native 0.0.5
-      Installed from the hopmesh/hop GitHub release v0.0.5.
+  @hop-mesh/react-native 0.0.6
+      Installed from the hopmesh/hop GitHub release v0.0.6.
       Licence: LICENSE.md inside the package.
       Third-party components it bundles: THIRD-PARTY-NOTICES.md inside the
       package.
 
-  hop-sdk-apple 0.0.5
+  hop-sdk-apple 0.0.6
       The Swift package the proof harness builds against, from
       https://github.com/hopmesh/hop-sdk-apple.
       Licence: LICENSE.md at the root of that repository.

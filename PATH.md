@@ -41,8 +41,10 @@ passes on two hops with no radio link live. A `ble` or `lan` run passes on one h
 radio active. `grit-channel-proof.json` records `side`, `bearers` and, when asked for,
 `envelopes.sent` and `envelopes.echoed`.
 
-None of this has run on a handset yet. The unit suite covers the flag parsing, the verdict, and the
-order and memory of the switches against a fake node.
+`--grit-transport relay` has run on one handset: a Pixel 7, in the record of 2026-12-24 under the
+Android ladder. `ble`, `lan`, `--grit-channel-join` and `--grit-channel-envelope` have not run on a
+handset. The unit suite covers the flag parsing, the verdict, and the order and memory of the
+switches against a fake node.
 
 ## The app identifier, and why the recorded commands below still say the old one
 
@@ -185,12 +187,60 @@ was met, not instead of it.
 | A1 | **Emulator** plus a command line node, through a local relay | not run yet. The emulator build carries `ws://10.0.2.2:18765/`, which is the emulator's route to this Mac. |
 | A2 | Physical Pixel 7 fingerprint `99fee17211cb`, Android 17, with Grit Chat's embedded proof bundle | **PASSED.** Fresh install, first-run local-network permission, relay connection, and an inbound message were exercised. Build `0d58b8c` displayed in the app. |
 | A3 | Physical iPhone XR fingerprint `47677f5c8bf3` to physical Pixel 7 fingerprint `99fee17211cb` through `hop-relayd` | **PASSED.** A fresh nonce reached the Pixel and its rendered conversation. The sender trace returned two-hop delivery. |
+| A4 | Physical Pixel 7 fingerprint `99fee17211cb` on the published 0.0.6 package and a command line node on a Mac, through the hosted relay | **PASSED, three legs.** The Pixel sent and was confirmed, the Pixel received, and the Pixel hosted a channel that the Mac joined and answered. One phone: not phone to phone. Record below. |
 
 ### The Hop Android artifact
 
-The recorded Android results used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`. The current
-app uses `@hop-mesh/react-native` 0.0.5 from the hopmesh/hop GitHub release. The existing handset
-results do not establish behavior on that published package.
+Rows A2 and A3 used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`, before any package was
+published. The current app uses `@hop-mesh/react-native` 0.0.6 from the hopmesh/hop GitHub release.
+Row A4 is the only handset result on a published package.
+
+### 2026-12-24: the Pixel on the published 0.0.6 package, through the hosted relay
+
+The proof build of commit `36512ff` (`@hop-mesh/react-native` 0.0.6, `arm64-v8a`, relay address
+`wss://relay.hopme.sh/`) on the physical Pixel 7 with fingerprint `99fee17211cb`, Android 17. The
+app's identity screen read `build 36512ff, 2026-12-24T01:58Z`. The other end of every leg was
+`grit-relay-node` on a Mac, built on `hop-sdk-apple` 0.0.6. No local relay was involved: both ends
+dialed the hosted one.
+
+```
+cd android && ./gradlew :app:assembleProof -PgritRelayUrl='wss://relay.hopme.sh/' -PreactNativeArchitectures=arm64-v8a
+adb install -r app/build/outputs/apk/proof/app-proof.apk
+```
+
+| Leg | Started, UTC | The phone | The Mac |
+| --- | --- | --- | --- |
+| The Pixel sends to the Mac | 02:08:05 | `PASS: delivered=true relayed=1 forwardHops=2 via wss://relay.hopme.sh/ in 1177 ms` | `INBOX from=<the phone> hops=2 accepted=true body=grit proof p2m020804` |
+| The Mac sends to the Pixel | 02:08:23 | the chat shows `grit proof m2p020811` and `Received · 2 hops` | `PASS: delivered=true relayed=1 forwardHops=2` |
+| The Pixel hosts a channel, the Mac joins and replies | 02:08:33 | `PASS: channel bar020833 published=true postJoinPublished=true listed=true reply="reply-bar020833" reach=1 members=1 via wss://relay.hopme.sh/` | `HPSINBOX from=<the phone> path=bar020833`, then `reply id=` |
+
+The launches, with the addresses left out:
+
+```
+grit-relay-node listen wss://relay.hopme.sh/
+adb shell "am start -S -n chat.grit.app.proof/chat.grit.app.MainActivity --es gritArgs '--grit-transport relay --grit-screen identity --grit-proof-peer <mac address> --grit-proof-nonce <nonce>'"
+
+adb shell "am start -S -n chat.grit.app.proof/chat.grit.app.MainActivity --es gritArgs '--grit-transport relay --grit-screen identity'"
+grit-relay-node send wss://relay.hopme.sh/ <phone address> <nonce>
+
+adb shell "am start -S -n chat.grit.app.proof/chat.grit.app.MainActivity --es gritArgs '--grit-transport relay --grit-screen identity --grit-channel-proof <path>'"
+grit-relay-node channel-peer wss://relay.hopme.sh/ <phone address> <path> <reply>
+```
+
+The phone's lines were read off its screen with `uiautomator dump`: the "Last proof run" panel of
+the identity screen, and the chat. The proof build is not debuggable, so its trace files cannot be
+pulled from the phone.
+
+What this is, and what it is not:
+
+- The first leg is a send from Android that asks for a delivery confirmation. On 0.0.5 that send
+  was stored in a form the node could not read back, and it never left the phone (hop issue 485).
+  0.0.6 carries the fix, and this is that send passing on the published package.
+- One phone. The other end was a Mac, so nothing here is phone to phone.
+- No radio was on. `--grit-transport relay` keeps Bluetooth and the local network off.
+- The typed envelopes of a channel run were not exercised: the Mac harness cannot answer them.
+- The identity screen read `prekey published: false` five seconds before the first leg passed. That
+  has not been looked into.
 
 ### Two Android parity defects, found by looking at the screen
 
@@ -476,6 +526,29 @@ does not read. That is not part of this change.
 
 This is a simulator result. No handset has run the 0.0.5 packages.
 
+### 2026-12-24: the suite on the published 0.0.6 packages
+
+The app on `@hop-mesh/react-native` 0.0.6 (the build of commit `f71d1ea`), `grit-relay-node` on
+`hop-sdk-apple` 0.0.6 and a relay built from sources identical to the hop `v0.0.6` tag's, on the
+same simulator, run headless:
+
+```
+npx detox test --configuration ios.sim.debug --headless -- --profile unattended
+18 scenarios (18 passed)
+109 steps (109 passed)
+```
+
+The run used a copy of `.detoxrc.js` that changes one thing: Xcode wrote its build output outside
+the repository folder (`-derivedDataPath`, and the binary path that follows from it).
+
+"Refused location permission is said plainly" passed this time. The app's own code is the same as
+in the 0.0.5 record above; only the packages moved. So the scenario still depends on the test
+answering the system prompt within the app's ten seconds. How long the prompt was up was not
+measured for this run. The Mac's load average was 20 when the run started.
+
+This is a simulator result. The one handset result on the 0.0.6 package is row A4 of the Android
+ladder.
+
 ## Location on a simulator: what cannot be proven, and the evidence
 
 The GPS READ cannot be driven on this simulator. CoreLocation never delivers a fix to the app
@@ -588,8 +661,9 @@ duration back on the bubble, with evidence. Not before.
 ## Rung 1c, channels (hps://): passed, both directions
 
 Channels reached React Native in hop PR #62 (C ABI 5 to 6). This recorded run used development
-artifacts from hop main `54a2e82`. The current dependency is the 0.0.5 React Native package from
-the hopmesh/hop GitHub release; this run does not verify that package.
+artifacts from hop main `54a2e82`. The current dependency is the 0.0.6 React Native package from
+the hopmesh/hop GitHub release; this run does not verify that package. Row A4 of the Android ladder
+is a channel hosted on the published package, on a Pixel.
 
 The command:
 
