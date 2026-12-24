@@ -17,7 +17,7 @@ let package = Package(
         .executable(name: "grit-relay-node", targets: ["GritRelayNode"])
     ],
     dependencies: [
-        .package(url: "https://github.com/hopmesh/hop-sdk-apple", exact: "0.0.5")
+        .package(url: "https://github.com/hopmesh/hop-sdk-apple", exact: "0.0.6")
     ],
     targets: [
         .executableTarget(
