@@ -40,7 +40,7 @@ export const site = {
   /**
    * Where "ask for a beta invite" goes.
    *
-   * THERE IS NO APP STORE LISTING AND NO PLAY LISTING, and Android has never been built, so a
+   * THERE IS NO APP STORE LISTING AND NO PLAY LISTING, and there is no public Android build, so a
    * download button would be the easiest lie on the page. A closed beta is the only real route in,
    * and this is the only real place to ask for one today: an issue on the repository.
    *

@@ -60,8 +60,8 @@ export interface Screen {
  *      a real link is worth more than the paragraph.
  *   2. The identity screen with "Protocol detail" open. It contains, in the app's own words, the
  *      sentence this site's honesty callout paraphrases: no phone number, no account, no server that
- *      can read your messages, and relay only with no Bluetooth or local network bearer yet. The
- *      product saying it is better evidence than the marketing copy saying it.
+ *      can read your messages, and which links carry a message (Branding.transportReality in
+ *      src/branding.ts). The product saying it is better evidence than the marketing copy saying it.
  *
  * THREE TRAPS, all paid for already by the runs that hit them:
  *
@@ -110,8 +110,8 @@ export const screens = {
    * The signature. This sits in the section about the route, where a single message with its trace
    * is the actual subject and the empty canvas above it is just the app being bottom anchored.
    *
-   * The 2 is RELAY hops. This build has no radio bearer, so nothing on this screen shows two phones
-   * reaching each other directly, and no caption near it may imply that.
+   * The 2 is RELAY hops. No two handsets have passed a message over a radio, so nothing on this
+   * screen shows two phones reaching each other directly, and no caption near it may imply that.
    */
   chatDelivered: {
     id: 'chat-delivered',
