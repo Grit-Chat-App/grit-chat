@@ -526,6 +526,29 @@ does not read. That is not part of this change.
 
 This is a simulator result. No handset has run the 0.0.5 packages.
 
+### 2026-12-24: the suite on the published 0.0.6 packages
+
+The app on `@hop-mesh/react-native` 0.0.6 (the build of commit `f71d1ea`), `grit-relay-node` on
+`hop-sdk-apple` 0.0.6 and a relay built from sources identical to the hop `v0.0.6` tag's, on the
+same simulator, run headless:
+
+```
+npx detox test --configuration ios.sim.debug --headless -- --profile unattended
+18 scenarios (18 passed)
+109 steps (109 passed)
+```
+
+The run used a copy of `.detoxrc.js` that changes one thing: Xcode wrote its build output outside
+the repository folder (`-derivedDataPath`, and the binary path that follows from it).
+
+"Refused location permission is said plainly" passed this time. The app's own code is the same as
+in the 0.0.5 record above; only the packages moved. So the scenario still depends on the test
+answering the system prompt within the app's ten seconds. How long the prompt was up was not
+measured for this run. The Mac's load average was 20 when the run started.
+
+This is a simulator result. The one handset result on the 0.0.6 package is row A4 of the Android
+ladder.
+
 ## Location on a simulator: what cannot be proven, and the evidence
 
 The GPS READ cannot be driven on this simulator. CoreLocation never delivers a fix to the app

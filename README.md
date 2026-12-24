@@ -18,7 +18,7 @@ is the only file that changes when the SDK surface moves.
 | `src/` | The app: screens, stores, seam, design system, unit-tested pure logic. |
 | `ios/` | The React Native Xcode project. |
 | `Sources/GritRelayNode/` | The proof harness. Not a product feature: it is the second, independent Hop node for the proof ladder in `PATH.md`. |
-| `e2e/` | The Detox suite: 17 scenarios, 98 steps, every scenario class sabotage-proven. |
+| `e2e/` | The Detox suite: 19 scenarios, 116 steps, every scenario class sabotage-proven. |
 
 ## Status, honestly
 
@@ -35,18 +35,24 @@ operator evidence record.
 
 ## Limits
 
-This result was carried over a relay. The 0.0.5 package ships Bluetooth and local network bearers
+This result was carried over a relay. The 0.0.6 package ships Bluetooth and local network bearers
 (`setBearerEnabled`) and starts them on its own wherever the host already allows it. The app keeps
 both off until a person switches one on from the identity screen. Neither has carried a message
 between two handsets yet, so radio discovery and direct local transport remain unproven. The
-production relay fleet remains unproven. The Pixel receipt screen was read from physical hardware;
+hosted relay carried the three legs of row A4 below; it is one relay, and a fleet of relays remains
+unproven. The Pixel receipt screen was read from physical hardware;
 no physical iPhone screenshot was captured.
 
-The recorded channel and direct message results predate the published packages. On the 0.0.5
-packages 17 of the simulator suite's 18 scenarios passed; the suite ran without its voice note
-scenario. The one that failed is the refused location prompt, which does not use the packages:
-the test answered the prompt after the app's ten second limit. `PATH.md` has the measurements.
-The packages have not yet been verified on physical handsets.
+One handset result is on a published package: on 0.0.6 a physical Pixel 7 sent a message that was
+confirmed, received one, and hosted a channel, all through the hosted relay with a command line
+node on a Mac at the other end (row A4 of the Android ladder). That is one phone, not phone to
+phone. The handset exchange above and the other recorded handset results predate the published
+packages, and no published package has run on a physical iPhone.
+
+On the 0.0.6 packages all 18 scenarios of the simulator suite passed; the suite ran without its
+voice note scenario. One of the 18, the refused location prompt, failed on 0.0.5. It does not use
+the packages: it passes only when the test answers the system prompt within the app's ten second
+limit. `PATH.md` has the measurements.
 
 ## Working path
 
@@ -64,9 +70,9 @@ needs a simulator and a live relay and runs locally, per `PATH.md`.
 
 ## The dependency seam, and how it is meant to change
 
-The seam uses `@hop-mesh/react-native` 0.0.5 installed from the
-[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.5). The Swift
-harness uses `hop-sdk-apple` 0.0.5.
+The seam uses `@hop-mesh/react-native` 0.0.6 installed from the
+[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.6). The Swift
+harness uses `hop-sdk-apple` 0.0.6.
 
 ## Licence
 
