@@ -188,13 +188,15 @@ was met, not instead of it.
 | A2 | Physical Pixel 7 fingerprint `99fee17211cb`, Android 17, with Grit Chat's embedded proof bundle | **PASSED.** Fresh install, first-run local-network permission, relay connection, and an inbound message were exercised. Build `0d58b8c` displayed in the app. |
 | A3 | Physical iPhone XR fingerprint `47677f5c8bf3` to physical Pixel 7 fingerprint `99fee17211cb` through `hop-relayd` | **PASSED.** A fresh nonce reached the Pixel and its rendered conversation. The sender trace returned two-hop delivery. |
 | A4 | Physical Pixel 7 fingerprint `99fee17211cb` on the published 0.0.6 package and a command line node on a Mac, through the hosted relay | **PASSED, three legs.** The Pixel sent and was confirmed, the Pixel received, and the Pixel hosted a channel that the Mac joined and answered. One phone: not phone to phone. Record below. |
+| A5 | Physical iPhone 17 Pro fingerprint `5b11b905a7f7` and physical Pixel 7 fingerprint `99fee17211cb`, both on the published 0.0.6 package, through the hosted relay and over Bluetooth | **FAILED through the relay both ways. Bluetooth passed one way.** The first runs between two handsets on a published package. They showed two defects in Hop's core, and 0.0.7 carries the changes for both. Record below. |
+| A6 | Physical Pixel 7 fingerprint `99fee17211cb` on the published 0.0.7 package and a command line node on a Mac, through the hosted relay | **PASSED, four legs.** The three legs of A4, and a first message sent while the app was closed, which arrived when the app opened. The same send from a 0.0.6 node did not arrive. Record below. |
+| A7 | Physical iPad (A16) fingerprint `1a1c80e24b9c` and physical Pixel 7 fingerprint `99fee17211cb`, both on the published 0.0.7 package: the hosted relay, Bluetooth and the local network | **PASSED, every leg, both ways.** Relay, a channel with typed envelopes, Bluetooth with the relay not dialed, the local network with the relay not dialed, and a message to a closed app. The first handset results over a radio in both directions. The local network legs needed a permission granted by hand on the Pixel (#23). Record below. |
 
 ### The Hop Android artifact
 
 Rows A2 and A3 used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`, before any package was
 published. The current app uses `@hop-mesh/react-native` 0.0.7 from the hopmesh/hop GitHub release.
-Row A4, measured on 0.0.6, is the only handset result recorded here on a published package. Nothing
-in this file has been measured on 0.0.7.
+Rows A4 and A5 were measured on 0.0.6, rows A6 and A7 on 0.0.7.
 
 ### 2026-12-24: the Pixel on the published 0.0.6 package, through the hosted relay
 
@@ -242,6 +244,124 @@ What this is, and what it is not:
 - The typed envelopes of a channel run were not exercised: the Mac harness cannot answer them.
 - The identity screen read `prekey published: false` five seconds before the first leg passed. That
   has not been looked into.
+
+### 2026-12-26 and 27: two handsets on the published 0.0.6 package
+
+The first runs between two handsets on a published package. A physical iPhone 17 Pro, fingerprint
+`5b11b905a7f7`, ran the proof build of `5f554af`. The Pixel 7 ran the proof build of `36512ff` from
+the record above. Both builds carry `@hop-mesh/react-native` 0.0.6 and dial `wss://relay.hopme.sh/`.
+Each leg starts the sending app anew with the proof arguments.
+
+| Leg | Started, UTC | Result |
+| --- | --- | --- |
+| Relay, iPhone to Pixel | 26 Dec 17:45:59 | **FAILED.** The sender timed out at 31.2 s with `relayed=0`. The Pixel showed the message only after its own app had been started again. |
+| Relay, Pixel to iPhone | 26 Dec 17:46:36 | **FAILED.** `delivered=false relayed=0` after 30.8 s. |
+| Bluetooth, iPhone to Pixel, the relay not dialed | 26 Dec 17:51:17 | **PASSED.** `ok=true transport="ble" delivered=true relayed=1 forwardHops=1 elapsedMs=2958`, and the Pixel's chat read `Received · 1 hop`. Passed again on 27 Dec at 03:47:45 (`elapsedMs=2965`). |
+| Bluetooth, Pixel to iPhone | 26 Dec 17:51:28 | **FAILED**, and three more times on 27 Dec between 03:48 and 03:53: `relayed=0` three times, `relayed=1 delivered=false` once. |
+| Local network, both ways | 26 Dec 17:52 to 17:55 | **No verdict.** Neither phone wrote a result. |
+| The Pixel sends first and the iPhone joins the relay 8 s later | 26 Dec 18:31 to 18:36 | **FAILED.** `relayed=1 delivered=false`. The Pixel still read `Waiting for delivery` at 18:44. |
+
+What the failures were:
+
+- Two defects in Hop's core. After an app restart a phone could not send to a peer it had met
+  through a relay until that peer published a new prekey advert (hopmesh/hop#528). And a first
+  message to an app that was closed was sealed to a key that ended with the app's earlier process,
+  so it could never be opened (hopmesh/hop#529). Every earlier leg in this file had a Mac node with a
+  new identity on one end. Two phones that keep their identities and start anew for every leg were
+  the first time both conditions met. Hop 0.0.7 changes both, and rows A6 and A7 are the same legs
+  on it.
+- The Bluetooth failures are not explained to the end. The Pixel's log for the last of them shows
+  the first link up 2.8 s after the app started, so the radio link was not what failed. A second Hop
+  app, Hop's own demo, was running on the iPhone during the 27 December legs, so the Pixel saw two
+  Hop nodes behind one Bluetooth address.
+- The local network legs have no result. On 27 December the Pixel's app was found without
+  Android's local network permission (#23). Whether that was already so on the 26th was not checked.
+
+### 2026-12-27: the Pixel on the published 0.0.7 package
+
+The proof build of commit `f3b5c86` (`@hop-mesh/react-native` 0.0.7, `arm64-v8a`, relay address
+`wss://relay.hopme.sh/`) on the Pixel 7. The app's identity screen read
+`build f3b5c86, 2026-12-27T05:08Z`. The other end of every leg was `grit-relay-node` on a Mac, built
+on `hop-sdk-apple` 0.0.7. The build command and the launches of the first three legs are those of the
+2026-12-24 record.
+
+| Leg | Started, UTC | The phone | The Mac |
+| --- | --- | --- | --- |
+| The Pixel sends to the Mac | 05:12:44 | `PASS: delivered=true relayed=1 forwardHops=2 via wss://relay.hopme.sh/ in 1496 ms` | `INBOX from=<the phone> hops=2 accepted=true body=grit proof p2m051244` |
+| The Mac sends to the Pixel | 05:13:05 | the chat shows `grit proof m2p051305` and `Received · 2 hops` | `PASS: delivered=true relayed=1 forwardHops=2` |
+| The Pixel hosts a channel, the Mac joins and replies | 05:16:44 | `PASS: channel bar051644 published=true postJoinPublished=true listed=true reply="reply-bar051644" reach=1 members=1 via wss://relay.hopme.sh/` | `HPSINBOX from=<the phone> path=bar051644`, then `reply id=` |
+| The Mac sends while the phone's app is closed, and the app is opened 8 s later | 05:22:08 | the chat shows `grit proof c2p052208` and `Received · 2 hops` at the first read, 4 s after opening | `status relayed=1 delivered=false` while the app was closed, then `PASS: delivered=true relayed=1 forwardHops=2`, exit 0 |
+| The same, from a Mac node built on `hop-sdk-apple` 0.0.6 | 05:23:28 | nothing in the chat in 225 s | `status relayed=1 delivered=false`, then `FAIL: delivered=false relayed=1 forwardHops=0`, exit 1 |
+
+The closed app legs, with the addresses left out:
+
+```
+adb shell am force-stop chat.grit.app.proof      # then `adb shell pidof chat.grit.app.proof` prints nothing
+grit-relay-node send wss://relay.hopme.sh/ <phone address> <nonce>
+# 8 s later, after checking that the app is still not running:
+adb shell "am start -S -n chat.grit.app.proof/chat.grit.app.MainActivity --es gritArgs '--grit-transport relay --grit-screen chat --grit-chat-peer <mac address>'"
+```
+
+What this is, and what it is not:
+
+- The fourth leg is hopmesh/hop#529 on a handset: a first message to a closed app. The Mac node
+  takes a new identity on every run, so each send is first contact. The fifth leg is the same steps
+  with only the sender's Hop version changed, and it fails. So the leg can tell the two apart.
+- One phone. The other end was a Mac.
+- No radio was on.
+- The typed envelopes of a channel run were not exercised here. Row A7 has them.
+
+### 2026-12-27: an iPad and the Pixel on the published 0.0.7 package
+
+Every leg between two handsets, on a published package. A physical iPad (A16), fingerprint
+`1a1c80e24b9c`, iPadOS 26.6.1, and the Pixel 7, Android 17, both on the proof build of commit
+`f3b5c86`. The iPad's build is Release for `iphoneos` with
+`GRIT_RELAY_URL='wss://relay.hopme.sh/'`, signed for team `8H7HVPHS87` and installed with
+`devicectl`. Each leg starts the sending app anew with the proof arguments. The iPad's side is read
+from the trace file the proof writes into the app's container, the Pixel's off its screen.
+
+| Leg | Started, UTC | The iPad | The Pixel |
+| --- | --- | --- | --- |
+| Relay, iPad to Pixel, first contact | 05:42:51 | `ok=true transport="relay" delivered=true relayed=1 forwardHops=2 elapsedMs=1890` | the chat shows `Received · 2 hops` |
+| Relay, Pixel to iPad | 05:42:59 | | `PASS: delivered=true relayed=1 forwardHops=2 via wss://relay.hopme.sh/ in 1886 ms` |
+| Relay again, both apps started anew: iPad to Pixel | 05:43:37 | `ok=true transport="relay" delivered=true relayed=1 forwardHops=2 elapsedMs=1489` | `Received · 2 hops` |
+| Relay again: Pixel to iPad | 05:43:45 | | `PASS: delivered=true relayed=1 forwardHops=2 via wss://relay.hopme.sh/ in 1887 ms` |
+| Bluetooth, iPad to Pixel, the relay not dialed | 05:45:08 | `ok=true transport="ble" delivered=true relayed=1 forwardHops=1 elapsedMs=6285`, `relayState="unconfigured"` | `Received · 1 hop` |
+| Bluetooth, Pixel to iPad | 05:45:29 | | `PASS: delivered=true relayed=1 forwardHops=1 via no relay in 4637 ms` |
+| Local network, iPad to Pixel, the relay not dialed | 05:51:52 | `ok=true transport="lan" delivered=true relayed=1 forwardHops=1 elapsedMs=764`, `relayState="unconfigured"` | `Received · 1 hop` |
+| Local network, Pixel to iPad | 05:52:06 | | `PASS: delivered=true relayed=1 forwardHops=1 via no relay in 1153 ms` |
+| Channel with typed envelopes, the Pixel hosts and the iPad joins | 05:53:01 | `ok=true side="join" memberJoined=true`, both envelopes sent and echoed | `PASS: channel barp055301 published=true postJoinPublished=true listed=true reply="grit channel reply barp055301" reach=1 members=1 via wss://relay.hopme.sh/` |
+| Channel with typed envelopes, the iPad hosts and the Pixel joins | 05:53:16 | `ok=true side="host" memberJoined=true listedAfterRegister=true reachAfter=1`, both envelopes sent and echoed | the join side's verdict is `PASS`, with `reply="grit channel proof ch-4tkmmv post-join"` |
+| The Pixel sends to the iPad while its app is closed | 05:58:07 | terminated with `devicectl device process terminate --kill`, pid gone, opened again 16 s after the send | `PASS: delivered=true relayed=1 forwardHops=2 via wss://relay.hopme.sh/ in 17510 ms`, read 6 s after the app opened |
+
+Three more runs belong to this record:
+
+- A Mac node with a new identity sent to the closed iPad app at 05:58:47. It printed
+  `status relayed=1 delivered=false` while the app was closed and
+  `PASS: delivered=true relayed=1 forwardHops=2` three seconds after the app opened.
+- The Bluetooth legs ran once more, at 05:54:48 and 05:55:13, with a second Hop app (Hop's demo)
+  running beside Grit on the Pixel. Both delivered, in 17.3 s and 5.2 s.
+- Before the iPad took over, the iPhone of row A5, on this build, sent to the Pixel through the
+  relay at 05:28:21: `delivered=true relayed=1 forwardHops=2 elapsedMs=1132`, and the Pixel's chat
+  read `Received · 2 hops`. That is the leg that failed first on 0.0.6, between the same two
+  identities. The other direction was not run: the iPhone is no longer a test device.
+
+What this is, and what it is not:
+
+- Every radio result is one hop between two devices. It is not mesh delivery, and it says nothing
+  about range or about a crowd of phones.
+- A third Hop node was in Bluetooth range during the radio legs: Hop's demo app on a phone in
+  another room linked to the Pixel, and its node is in the Pixel's log. Both traces report one hop.
+- The first local network attempt, at 05:46, failed in both directions. The Pixel's app did not
+  hold Android's `ACCESS_LOCAL_NETWORK` permission, and the app never asks for it, so Android
+  refused its service discovery (`lan nsd discover failed: 7` in Hop's log). The legs in the table
+  ran after `adb shell pm grant chat.grit.app.proof android.permission.ACCESS_LOCAL_NETWORK`. The
+  app's part of that is #23.
+- The iPad's prompts for Bluetooth and the local network were answered by hand.
+- One run of each leg, two of the relay legs.
+- The iOS device was an iPad. Nothing here ran from the Pixel to an iPhone on 0.0.7.
+- Reading the Pixel's chat showed a defect in the app: a long chat does not always open at its
+  newest message (#24).
 
 ### Two Android parity defects, found by looking at the screen
 
@@ -664,7 +784,8 @@ duration back on the bubble, with evidence. Not before.
 Channels reached React Native in hop PR #62 (C ABI 5 to 6). This recorded run used development
 artifacts from hop main `54a2e82`. The current dependency is the 0.0.7 React Native package from
 the hopmesh/hop GitHub release; this run does not verify that package. Row A4 of the Android ladder
-is a channel hosted on the published 0.0.6 package, on a Pixel.
+is a channel hosted on the published 0.0.6 package, on a Pixel. Rows A6 and A7 are channels on
+0.0.7, and A7 is hosted by each of two handsets in turn.
 
 The command:
 
@@ -897,17 +1018,20 @@ you to run `burnchat-smoke` again; if a message needs proving, this ladder is th
 
 ## What the proven paths do not prove
 
-- **Radio discovery.** No proven run used Bluetooth or the local network. Every packet, simulator
-  and handset alike, went through the relay.
+- **Radio discovery in the field.** Row A7 of the Android ladder carried one message each way over
+  Bluetooth and over the local network between two devices, one hop, with the relay not dialed.
+  Every other run, simulator and handset alike, went through a relay. Nothing here shows discovery
+  among many devices, range, or a message passed on by a third phone.
 
-- **The hosted relay.** The relay in these runs is local. The app has not dialed the hosted one.
+- **A fleet of relays.** Rungs 0 to 3 used a local relay. Rows A4 to A7 used the hosted one, which
+  is a single relay.
 - **A delivery duration.** `forwardMs` in this setup is not a transit time. See the section
   above. The hop count is the proven number.
 - **Channel moderation.** The round trip is proven (rung 1c on the simulator, rung 2 on the
   handset); invites, approval and revocation are wired in the seam and unexercised beyond the
   suite's scenarios, and no moderation UI exists.
-- **The published packages.** These recorded channel runs used earlier development artifacts, not
-  the current release.
+- **The published packages, for rungs 1c and 2.** Those channel runs used earlier development
+  artifacts. Rows A4, A6 and A7 of the Android ladder are the channel runs on published packages.
 
 One rule for anyone re-running the ladder: **the Detox suite and a staged device relay must never
 hold port 18765 at the same time.** A relay left up during a suite run fails every relay scenario
@@ -936,5 +1060,5 @@ are stored in the private evidence record at
 
 When these results were recorded, the React Native SDK exported a relay pool and no mobile BLE or
 LAN bearer. The published package ships both (`setBearerEnabled`), and the app turns each on only
-when a person switches it on from the identity screen. Radio discovery cannot be claimed until a
-handset proves it. These results do not verify the published packages.
+when a person switches it on from the identity screen. Row A7 of the Android ladder has the first
+handset runs over each. These results do not verify the published packages.
