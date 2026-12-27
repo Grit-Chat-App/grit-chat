@@ -191,6 +191,7 @@ was met, not instead of it.
 | A5 | Physical iPhone 17 Pro fingerprint `5b11b905a7f7` and physical Pixel 7 fingerprint `99fee17211cb`, both on the published 0.0.6 package, through the hosted relay and over Bluetooth | **FAILED through the relay both ways. Bluetooth passed one way.** The first runs between two handsets on a published package. They showed two defects in Hop's core, and 0.0.7 carries the changes for both. Record below. |
 | A6 | Physical Pixel 7 fingerprint `99fee17211cb` on the published 0.0.7 package and a command line node on a Mac, through the hosted relay | **PASSED, four legs.** The three legs of A4, and a first message sent while the app was closed, which arrived when the app opened. The same send from a 0.0.6 node did not arrive. Record below. |
 | A7 | Physical iPad (A16) fingerprint `1a1c80e24b9c` and physical Pixel 7 fingerprint `99fee17211cb`, both on the published 0.0.7 package: the hosted relay, Bluetooth and the local network | **PASSED, every leg, both ways.** Relay, a channel with typed envelopes, Bluetooth with the relay not dialed, the local network with the relay not dialed, and a message to a closed app. The first handset results over a radio in both directions. The local network legs needed a permission granted by hand on the Pixel (#23). Record below. |
+| A8 | The same iPad with Grit behind another app, and the same Pixel: Bluetooth, the relay not dialed | **PASSED with the Bluetooth background modes. FAILED without them.** The Pixel's message reached Grit on the iPad while Settings was in front, 30 seconds and 3 minutes after Settings came to the front. The build before the change did not receive it. Record below. |
 
 ### The Hop Android artifact
 
@@ -362,6 +363,44 @@ What this is, and what it is not:
 - The iOS device was an iPad. Nothing here ran from the Pixel to an iPhone on 0.0.7.
 - Reading the Pixel's chat showed a defect in the app: a long chat does not always open at its
   newest message (#24).
+
+### 2026-12-27: Grit behind another app on the iPad
+
+iOS stops an app's Bluetooth when another app comes to the front, unless the app declares the
+`bluetooth-central` and `bluetooth-peripheral` background modes. Until commit `6e02b79` Grit
+declared neither, so a phone nearby could reach it only while it was on screen.
+
+Each run is the Bluetooth leg of row A7 with one step added. Grit starts on the iPad with Bluetooth
+on and the relay not dialed. Settings is brought to the front with
+`devicectl device process launch`, which puts Grit behind it. After the wait the Pixel's app starts
+anew and sends one message. The verdict is the Pixel's, and the link events are from Hop's log on
+the Pixel. The Pixel's build is `f3b5c86` throughout.
+
+| Build on the iPad | Grit behind Settings for | The Pixel's node started, UTC | Hop's log on the Pixel | The Pixel's verdict |
+| --- | --- | --- | --- | --- |
+| `f3b5c86`, no background modes | 30 s | 07:02:32 | scanning and advertising, no dial and no link for two minutes | `FAIL: delivered=false relayed=0 forwardHops=0 via no relay in 31201 ms` |
+| `f3b5c86`, Grit in front | not behind | 07:04:48 | the Pixel dialed the iPad | `PASS: delivered=true relayed=1 forwardHops=1 via no relay in 3084 ms` |
+| `6e02b79`, with the background modes | 30 s | 07:08:37 | the iPad dialed the Pixel 13.5 s later | `PASS: delivered=true relayed=1 forwardHops=1 via no relay in 2355 ms` |
+| `6e02b79` | 180 s | 07:20:36 | the iPad dialed the Pixel 7.5 s later | `PASS: delivered=true relayed=1 forwardHops=1 via no relay in 3397 ms` |
+
+The second row is a check on the method: the same send passes when Grit is in front. It also
+shows the failed run ending: the Pixel app of the first row was still running when Grit came to
+the front at 07:04:28, and it dialed the iPad four seconds later.
+
+What this is, and what it is not:
+
+- One run of each row. An earlier 180 s run (the Pixel's node started 07:12:43) also passed, in
+  3442 ms, but Hop's demo app was started on the iPad during the wait by something other than this
+  run, so it is not counted. In the run in the table the only Hop app running on the iPad was
+  Grit, checked every 30 s.
+- With Grit behind another app the iPad made the connection each time. The Pixel's log has no dial
+  of its own in those runs. With Grit in front the Pixel dialed.
+- The sender was an Android phone. Two iOS devices were not tried.
+- The iPad was unlocked and awake. A locked iPad was not tried, and neither was the local network
+  link behind another app.
+- The iPad's screen cannot be read from here, so whether it showed a notification for the message
+  is not known.
+- What the background modes cost the battery was not measured.
 
 ### Two Android parity defects, found by looking at the screen
 

@@ -34,6 +34,8 @@ directions through the relay, over Bluetooth and over the local network (row A7 
 - Over the local network with the relay not dialed: a message each way, one hop.
 - A message sent to an app that was closed arrived when the app was opened, and the sender was
   told.
+- With another app in front on the iPad, Grit still received a message over Bluetooth from the
+  Pixel (row A8). The build before commit `6e02b79` did not.
 
 The first handset exchange, from before any package was published, is still on record: a physical
 iPhone XR, device fingerprint `47677f5c8bf3`, sent `GCPHYS-BEB09E02-2FF3-4032-BD3C-6C5B69457DE6`
@@ -51,6 +53,11 @@ range, Hop's demo app on another phone, and it linked to the Pixel. The traces r
 
 The iOS device was an iPad. On 0.0.7 a physical iPhone has sent one message to the Pixel through
 the relay, and nothing else has run on one.
+
+On iOS the app declares the Bluetooth background modes, so Bluetooth stays up while another app is
+in front. That was checked on an unlocked iPad with an Android phone sending, 30 seconds and 3
+minutes after the other app came to the front. A locked device, two iOS devices, the local network
+link behind another app, and what it costs the battery are not measured.
 
 Two defects in the app showed up on the Pixel. On Android 17 the app does not ask for the local
 network permission, so that link stays down unless the permission was granted some other way; the
