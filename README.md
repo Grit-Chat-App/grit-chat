@@ -35,7 +35,7 @@ operator evidence record.
 
 ## Limits
 
-This result was carried over a relay. The 0.0.6 package ships Bluetooth and local network bearers
+This result was carried over a relay. The 0.0.7 package ships Bluetooth and local network bearers
 (`setBearerEnabled`) and starts them on its own wherever the host already allows it. The app keeps
 both off until a person switches one on from the identity screen. Neither has carried a message
 between two handsets yet, so radio discovery and direct local transport remain unproven. The
@@ -54,6 +54,9 @@ voice note scenario. One of the 18, the refused location prompt, failed on 0.0.5
 the packages: it passes only when the test answers the system prompt within the app's ten second
 limit. `PATH.md` has the measurements.
 
+The app now builds on the 0.0.7 packages. Every result named in this file was measured on 0.0.6 or
+earlier, and none has been repeated on 0.0.7.
+
 ## Working path
 
 `PATH.md` is the single ladder: rungs 0 through 3, the exact commands, and the real traces. The
@@ -70,9 +73,9 @@ needs a simulator and a live relay and runs locally, per `PATH.md`.
 
 ## The dependency seam, and how it is meant to change
 
-The seam uses `@hop-mesh/react-native` 0.0.6 installed from the
-[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.6). The Swift
-harness uses `hop-sdk-apple` 0.0.6.
+The seam uses `@hop-mesh/react-native` 0.0.7 installed from the
+[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.7). The Swift
+harness uses `hop-sdk-apple` 0.0.7.
 
 ## Licence
 
