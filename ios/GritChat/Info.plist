@@ -124,6 +124,14 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- Bluetooth stays up while another app is on screen, so a nearby phone can still reach this
+	     one. Decided 27 December 2026. It costs battery, and App Store review asks why the app
+	     needs it: the answer is the line above about messaging nearby people without internet. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+		<string>bluetooth-peripheral</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
