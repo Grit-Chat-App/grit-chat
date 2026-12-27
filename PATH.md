@@ -402,6 +402,58 @@ What this is, and what it is not:
   is not known.
 - What the background modes cost the battery was not measured.
 
+### Repeating rows A4 to A8
+
+`scripts/handset-legs.py` drives these legs. It needs the proof build on both devices, `adb`,
+`devicectl`, and for the legs with a command line node `swift build -c release`. The device
+identifiers come from the environment and are not kept in the repository.
+
+```sh
+export GRIT_ANDROID_SERIAL=...   # adb serial of the Android phone
+export GRIT_IOS_DEVICE=...       # devicectl identifier of the iPhone or iPad
+python3 scripts/handset-legs.py relay              # first: it reads both addresses
+python3 scripts/handset-legs.py radio ble
+python3 scripts/handset-legs.py radio lan
+python3 scripts/handset-legs.py channel
+python3 scripts/handset-legs.py behind 30
+python3 scripts/handset-legs.py closed
+python3 scripts/handset-legs.py node android
+python3 scripts/handset-legs.py node-channel
+python3 scripts/handset-legs.py node-closed android
+python3 scripts/handset-legs.py node-closed ios
+python3 scripts/handset-legs.py node ios
+```
+
+Each command prints `PASS` or `FAIL` lines with the evidence they were read from, and exits 0
+only when its legs passed. A person has to unlock the iOS device and answer its Bluetooth and
+local network prompts once. On Android 17 the local network legs also need the permission of #23
+granted by hand.
+
+All eleven ran in that order on 27 December, 07:29 to 07:39 UTC, with the iPad on build `6e02b79`
+and the Pixel on `f3b5c86`:
+
+| Command | Started, UTC | Result |
+| --- | --- | --- |
+| `relay` | 07:29:28 | iPad to Pixel `delivered=true forwardHops=2 elapsedMs=1862`; Pixel to iPad `PASS ... in 1593 ms` |
+| `radio ble` | 07:30:18 | iPad to Pixel `forwardHops=1 elapsedMs=4063`; Pixel to iPad `PASS ... in 4453 ms` |
+| `radio lan` | 07:31:27 | iPad to Pixel `forwardHops=1 elapsedMs=761`; Pixel to iPad `PASS ... in 828 ms` |
+| `channel` | 07:32:29 | `bara073229` hosted by the Pixel and `bari073245` hosted by the iPad: host and join sides `PASS`, both envelopes sent and echoed |
+| `behind 30` | 07:33:03 | `PASS: delivered=true relayed=1 forwardHops=1 via no relay in 2368 ms` |
+| `closed` | 07:34:07 | stopped: the iPad's app was running again. See below. Run again at 07:39:10 after the change described there: `PASS ... forwardHops=2 ... in 17182 ms` |
+| `node android` | 07:34:12 | Pixel to node `PASS ... in 1559 ms`; node to Pixel `PASS: delivered=true relayed=1 forwardHops=2` |
+| `node-channel` | 07:34:46 | `PASS: channel bar073458 ... reply="reply-bar073458" reach=1 members=1` |
+| `node-closed android` | 07:35:20 | arrived when the app opened, sender exit 0 after 12 s |
+| `node-closed ios` | 07:35:38 | sender `delivered=false` while closed, exit 0 after 11 s once the app opened |
+| `node ios` | 07:35:54 | iPad to node `elapsedMs=1148`; node to iPad `PASS`, exit 0 |
+
+One more effect of the background modes showed in that pass. An app killed with
+`devicectl device process terminate --kill` does not stay closed while a Hop phone nearby is
+advertising. With the Pixel's app running on Bluetooth, iPadOS started Grit again within three
+seconds of the kill (07:37:38, process 4497, then 4499). With the Pixel's app stopped, the killed
+app stayed closed for the 47 seconds it was watched. So the `closed` legs stop the Android app
+before they close the iOS one, and say so when the iOS app comes back anyway. Removing the app
+from the app switcher by hand was not tried.
+
 ### Two Android parity defects, found by looking at the screen
 
 1. **Every icon was a tofu box and every font fell back to system.** iOS gets the nine TTFs from a
