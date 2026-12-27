@@ -22,40 +22,50 @@ is the only file that changes when the SDK surface moves.
 
 ## Status, honestly
 
-Two physical handsets exchanged a fresh direct message through the RelayBearer:
+On 27 December 2026 two physical devices on the published 0.0.7 package exchanged messages in both
+directions through the relay, over Bluetooth and over the local network (row A7 of the ladder in
+[`PATH.md`](PATH.md)):
 
-- Physical iPhone XR, device fingerprint `47677f5c8bf3`, sent
-  `GCPHYS-BEB09E02-2FF3-4032-BD3C-6C5B69457DE6`.
-- Physical Pixel 7, device fingerprint `99fee17211cb`, rendered that exact nonce as received.
-- The sender trace returned `delivered=true`, `relayed=1`, and `forwardHops=2`.
+- A physical iPad (A16), device fingerprint `1a1c80e24b9c`, and a physical Pixel 7, device
+  fingerprint `99fee17211cb`.
+- Through the hosted relay: a direct message each way (`delivered=true`, `forwardHops=2`), and a
+  channel with typed envelopes hosted by each device in turn.
+- Over Bluetooth with the relay not dialed: a message each way, one hop.
+- Over the local network with the relay not dialed: a message each way, one hop.
+- A message sent to an app that was closed arrived when the app was opened, and the sender was
+  told.
 
-[`PATH.md`](PATH.md) records the anonymous public proof. The raw command, device identifiers,
-sender trace, receiver hierarchy, and reviewed physical receipt screenshot live in the private
-operator evidence record.
+The first handset exchange, from before any package was published, is still on record: a physical
+iPhone XR, device fingerprint `47677f5c8bf3`, sent `GCPHYS-BEB09E02-2FF3-4032-BD3C-6C5B69457DE6`
+through a relay and the Pixel rendered that exact nonce as received. For that exchange the raw
+command, device identifiers, sender trace, receiver hierarchy, and reviewed physical receipt
+screenshot live in the private operator evidence record.
 
 ## Limits
 
-This result was carried over a relay. The 0.0.7 package ships Bluetooth and local network bearers
-(`setBearerEnabled`) and starts them on its own wherever the host already allows it. The app keeps
-both off until a person switches one on from the identity screen. Neither has carried a message
-between two handsets yet, so radio discovery and direct local transport remain unproven. The
-hosted relay carried the three legs of row A4 below; it is one relay, and a fleet of relays remains
-unproven. The Pixel receipt screen was read from physical hardware;
-no physical iPhone screenshot was captured.
+Every radio result is one hop between two devices, from one run of each leg. It is not mesh
+delivery, and it says nothing about range or about a crowd of phones. The 0.0.7 package ships the
+Bluetooth and local network bearers (`setBearerEnabled`), and the app keeps both off until a person
+switches one on from the identity screen. During the radio legs a third Hop node was in Bluetooth
+range, Hop's demo app on another phone, and it linked to the Pixel. The traces report one hop.
 
-One handset result is on a published package: on 0.0.6 a physical Pixel 7 sent a message that was
-confirmed, received one, and hosted a channel, all through the hosted relay with a command line
-node on a Mac at the other end (row A4 of the Android ladder). That is one phone, not phone to
-phone. The handset exchange above and the other recorded handset results predate the published
-packages, and no published package has run on a physical iPhone.
+The iOS device was an iPad. On 0.0.7 a physical iPhone has sent one message to the Pixel through
+the relay, and nothing else has run on one.
 
-On the 0.0.6 packages all 18 scenarios of the simulator suite passed; the suite ran without its
-voice note scenario. One of the 18, the refused location prompt, failed on 0.0.5. It does not use
-the packages: it passes only when the test answers the system prompt within the app's ten second
-limit. `PATH.md` has the measurements.
+Two defects in the app showed up on the Pixel. On Android 17 the app does not ask for the local
+network permission, so that link stays down unless the permission was granted some other way; the
+local network legs ran after it was granted from the command line (#23). And a long chat does not
+always open at its newest message (#24).
 
-The app now builds on the 0.0.7 packages. Every result named in this file was measured on 0.0.6 or
-earlier, and none has been repeated on 0.0.7.
+The hosted relay is one relay, and a fleet of relays remains unproven.
+
+On 0.0.6 the same phone to phone legs mostly failed (row A5). That is how two defects in Hop's core
+were found (hopmesh/hop#528 and hopmesh/hop#529), and 0.0.7 carries the changes for both.
+
+The simulator suite has not been run on 0.0.7. On the 0.0.6 packages all 18 scenarios passed; the
+suite ran without its voice note scenario. One of the 18, the refused location prompt, failed on
+0.0.5. It does not use the packages: it passes only when the test answers the system prompt within
+the app's ten second limit (#18). `PATH.md` has the measurements.
 
 ## Working path
 
