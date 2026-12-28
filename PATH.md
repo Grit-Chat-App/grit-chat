@@ -196,8 +196,9 @@ was met, not instead of it.
 ### The Hop Android artifact
 
 Rows A2 and A3 used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`, before any package was
-published. The current app uses `@hop-mesh/react-native` 0.0.7 from the hopmesh/hop GitHub release.
-Rows A4 and A5 were measured on 0.0.6, rows A6 and A7 on 0.0.7.
+published. The current app uses `@hop-mesh/react-native` 0.1.0 from the hopmesh/hop GitHub release.
+Rows A4 and A5 were measured on 0.0.6, rows A6 to A8 on 0.0.7. Nothing in this file has been
+measured on 0.1.0 yet.
 
 ### 2026-12-24: the Pixel on the published 0.0.6 package, through the hosted relay
 
@@ -873,7 +874,7 @@ duration back on the bubble, with evidence. Not before.
 ## Rung 1c, channels (hps://): passed, both directions
 
 Channels reached React Native in hop PR #62 (C ABI 5 to 6). This recorded run used development
-artifacts from hop main `54a2e82`. The current dependency is the 0.0.7 React Native package from
+artifacts from hop main `54a2e82`. The current dependency is the 0.1.0 React Native package from
 the hopmesh/hop GitHub release; this run does not verify that package. Row A4 of the Android ladder
 is a channel hosted on the published 0.0.6 package, on a Pixel. Rows A6 and A7 are channels on
 0.0.7, and A7 is hosted by each of two handsets in turn.
