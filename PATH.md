@@ -192,13 +192,15 @@ was met, not instead of it.
 | A6 | Physical Pixel 7 fingerprint `99fee17211cb` on the published 0.0.7 package and a command line node on a Mac, through the hosted relay | **PASSED, four legs.** The three legs of A4, and a first message sent while the app was closed, which arrived when the app opened. The same send from a 0.0.6 node did not arrive. Record below. |
 | A7 | Physical iPad (A16) fingerprint `1a1c80e24b9c` and physical Pixel 7 fingerprint `99fee17211cb`, both on the published 0.0.7 package: the hosted relay, Bluetooth and the local network | **PASSED, every leg, both ways.** Relay, a channel with typed envelopes, Bluetooth with the relay not dialed, the local network with the relay not dialed, and a message to a closed app. The first handset results over a radio in both directions. The local network legs needed a permission granted by hand on the Pixel (#23). Record below. |
 | A8 | The same iPad with Grit behind another app, and the same Pixel: Bluetooth, the relay not dialed | **PASSED with the Bluetooth background modes. FAILED without them.** The Pixel's message reached Grit on the iPad while Settings was in front, 30 seconds and 3 minutes after Settings came to the front. The build before the change did not receive it. Record below. |
+| A9 | Physical Pixel 7 fingerprint `99fee17211cb` on the published 0.1.0 package and a command line node on a Mac, through the hosted relay | **not run yet.** The proof build of commit `41333c2` is installed on the phone. On 28 December the phone was locked, and a locked phone cannot run the legs. They are named under "2026-12-28" below. |
 
 ### The Hop Android artifact
 
 Rows A2 and A3 used `sh.hop:hop:0.0.5`, built from hop main `54a2e82`, before any package was
 published. The current app uses `@hop-mesh/react-native` 0.1.0 from the hopmesh/hop GitHub release.
-Rows A4 and A5 were measured on 0.0.6, rows A6 to A8 on 0.0.7. Nothing in this file has been
-measured on 0.1.0 yet.
+Rows A4 and A5 were measured on 0.0.6, rows A6 to A8 on 0.0.7. No row was measured on 0.1.0: no
+handset has run it. What has run on 0.1.0 is the simulator suite and two command line nodes, under
+"2026-12-28" below.
 
 ### 2026-12-24: the Pixel on the published 0.0.6 package, through the hosted relay
 
@@ -761,6 +763,73 @@ measured for this run. The Mac's load average was 20 when the run started.
 
 This is a simulator result. The one handset result on the 0.0.6 package is row A4 of the Android
 ladder.
+
+### 2026-12-28: the suite and two nodes on the published 0.1.0 packages
+
+The app on `@hop-mesh/react-native` 0.1.0 (the build of commit `41333c2`), `grit-relay-node` on
+`hop-sdk-apple` 0.1.0 and a relay built from the hop `v0.1.0` tag, on the same simulator, run
+headless from a copy of the checkout on the internal disk:
+
+```
+npx detox test --configuration ios.sim.debug --headless -- --profile unattended
+18 scenarios (1 failed, 17 passed)
+109 steps (1 failed, 108 passed)
+```
+
+The one that failed is "Refused location permission is said plainly", with the text the 0.0.5
+record quotes: `No location available (Unable to fetch location within 10s.). Nothing was sent.`
+It does not reach the Hop packages, and the cause is the one written up there (#18). The
+simulator's location daemon logged the prompt both times:
+
+| Run, by its start in UTC | Prompt up for | Result |
+| --- | --- | --- |
+| 10:58, full, the run in this record | 12.2 s | failed |
+| 11:12, the scenario by itself | 8.7 s | passed |
+
+The Mac had been restarted an hour before the full run and was busy with other work. Its load
+average was 19 when the run started. When it ended, the five and fifteen minute figures were 33
+and 44.
+
+Since this change the app gives `linkUp` the relay's address, which is how the 0.1.0 package makes
+a private relay link: the app signs in to the relay with a throwaway identity. The harness does the
+same with `linkUpPrivate`. That the address is passed is unit tested
+(`__tests__/relayBearer.test.ts`), and the relay scenarios above ran on that code. Nothing in the
+suite reads the kind of link back from the relay.
+
+Two command line nodes on 0.1.0 were run outside the suite, through a relay built from the same tag
+on this Mac with an empty store. Three rounds, two new identities each time, started at 11:15:39,
+11:15:44 and 11:15:48 UTC. All three passed, and each was over before the next began. The first:
+
+```
+grit-relay-node listen ws://127.0.0.1:18765/
+ws open, link_up private, prekey published=true
+INBOX from=<the sender> hops=2 accepted=true body=grit proof n2n111539r1
+
+grit-relay-node send ws://127.0.0.1:18765/ <listener address> n2n111539r1
+ws open, link_up private, prekey published=true
+PASS: delivered=true relayed=1 forwardHops=2 forwardMs=42279
+```
+
+`forwardMs` is not how long delivery took. On a private message it counts from the start of the
+minute the message was made in (hopmesh/hop#553).
+
+No handset has run the 0.1.0 packages. The proof build of `41333c2` (relay address
+`wss://relay.hopme.sh/`) is installed on the Pixel 7 of the ladder and has not been started. A
+build of the same code that dialed a relay on this Mac was started on that phone while it was
+locked. The relay saw it connect on a private link within two seconds of each start, and in three
+attempts no message from it reached the node. Row A9 is owed, with the phone unlocked:
+
+```
+python3 scripts/handset-legs.py node android
+python3 scripts/handset-legs.py node-channel
+python3 scripts/handset-legs.py node-closed android
+```
+
+One thing was measured on that phone, with the app's data from 27 December and the relay on this
+Mac. Every start of the app put 20 new bundles of 4,824 bytes on the relay, each kept for 24 hours:
+220 after 11 starts. They are requests for a peer's keys, one to each peer the app was still
+waiting on, and those peers were command line nodes that no longer exist. With its data cleared the
+app added none. This is in Hop's core and not in this app (hopmesh/hop#590).
 
 ## Location on a simulator: what cannot be proven, and the evidence
 
