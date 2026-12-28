@@ -93,7 +93,7 @@ let bearer = RelayWsBearer(
     onOpen: {
         // A private link, as the app brings its own relay link up since Hop 0.1.0: the relay sees a
         // throwaway identity and never this node's address.
-        node.linkUpPrivate(1000, relay: url)
+        node.linkUpPrivate(1000, relay: args[2])
         let published = node.publishPrekey()
         print("ws open, link_up private, prekey published=\(published)")
         fflush(stdout)
