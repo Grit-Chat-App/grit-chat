@@ -69,10 +69,15 @@ The hosted relay is one relay, and a fleet of relays remains unproven.
 On 0.0.6 the same phone to phone legs mostly failed (row A5). That is how two defects in Hop's core
 were found (hopmesh/hop#528 and hopmesh/hop#529), and 0.0.7 carries the changes for both.
 
-The simulator suite has not been run on 0.0.7. On the 0.0.6 packages all 18 scenarios passed; the
-suite ran without its voice note scenario. One of the 18, the refused location prompt, failed on
-0.0.5. It does not use the packages: it passes only when the test answers the system prompt within
-the app's ten second limit (#18). `PATH.md` has the measurements.
+The app now builds on 0.1.0. Every device result above was measured on 0.0.7 or earlier: no phone
+or tablet has run 0.1.0. On 0.1.0 the simulator suite has run, and two command line nodes have
+exchanged messages through a relay built from the 0.1.0 tag.
+
+On the 0.1.0 packages 17 of the simulator suite's 18 scenarios passed; the suite ran without its
+voice note scenario. The one that failed is the refused location prompt, and it passed when run by
+itself afterwards. It does not use the packages: it passes only when the test answers the system
+prompt within the app's ten second limit (#18). It failed the same way on 0.0.5, and all 18 passed
+on 0.0.6. The suite has not been run on 0.0.7. `PATH.md` has the measurements.
 
 ## Working path
 
@@ -90,9 +95,13 @@ needs a simulator and a live relay and runs locally, per `PATH.md`.
 
 ## The dependency seam, and how it is meant to change
 
-The seam uses `@hop-mesh/react-native` 0.0.7 installed from the
-[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.0.7). The Swift
-harness uses `hop-sdk-apple` 0.0.7.
+The seam uses `@hop-mesh/react-native` 0.1.0 installed from the
+[hopmesh/hop GitHub release](https://github.com/hopmesh/hop/releases/tag/v0.1.0). The Swift
+harness uses `hop-sdk-apple` 0.1.0.
+
+Since 0.1.0 the app's relay link is a private one. The app signs in to the relay with a throwaway
+identity, so the relay does not learn the phone's permanent address. On 0.0.7 the package could
+only make an identified link, which showed the relay that address.
 
 ## Licence
 

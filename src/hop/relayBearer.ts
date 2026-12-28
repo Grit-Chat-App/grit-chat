@@ -224,7 +224,11 @@ export async function connectRelay(
   });
 
   await opened;
-  await node.linkUp(link, 'dialer');
+  // The relay's own address is the third argument, and it is what makes this a PRIVATE link: the
+  // package then signs in to the relay with a throwaway identity (reused across short reconnects to
+  // the same address), so the relay never learns this phone's permanent address. Without it the
+  // link is an identified one. Hop 0.1.0 is the first release whose React Native package can do this.
+  await node.linkUp(link, 'dialer', url);
   if (finished) {
     // The socket died while the core was bringing the link up. Take the link back down before
     // failing, or the core keeps driving a link with nothing behind it.
