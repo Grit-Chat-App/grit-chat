@@ -1,0 +1,64 @@
+# Rerun CI when GitHub had no runner to give.
+#
+# CI's macOS job waits for a hosted macos-26 runner. When GitHub cannot place the job within about
+# fifteen minutes it cancels it with the annotation "The job was not acquired by Runner of type
+# hosted even after multiple attempts", and the whole run reads as failed although nothing ran.
+# On 2026-12-28 that happened to four attempts in a row on main, over two hours, and a person had
+# to ask for each attempt. This workflow asks instead.
+#
+# It reruns the failed jobs of a CI run only when both hold: at least one job carries that
+# annotation, and no job failed for a reason of its own. A run in which a step failed is left
+# alone, so a real failure is never retried into a pass. A run cancelled by a person or by a newer
+# push ends as "cancelled", not "failure", and is left alone too.
+#
+# The loop is bounded by the run's attempt number: after the sixth attempt this workflow does
+# nothing and the red run stands. A rerun costs nothing until a runner picks the job up.
+#
+# This job checks nothing out and runs no code from the repository. It reads job annotations and
+# asks for a rerun, and has no other permission.
+
+name: CI retry
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun-starved:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    steps:
+      # Every value from the event reaches the script through the environment, never pasted into
+      # it, and the script exits on the first failed request: a job list or an annotation that
+      # could not be read must not turn into a decision either way.
+      - name: Rerun when a job never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")"
+          # Failed on its own: any end that is not success, skipped or cancelled, and a cancelled
+          # job that had started (a timeout, or a person stopping it).
+          own="$(jq '[.jobs[] | select((.conclusion != "success" and .conclusion != "skipped" and .conclusion != "cancelled") or (.conclusion == "cancelled" and ((.steps // []) | length) > 0))] | length' <<<"$jobs")"
+          starved=0
+          for job in $(jq -r '.jobs[] | select(.conclusion == "cancelled" and ((.steps // []) | length) == 0) | .id' <<<"$jobs"); do
+            notes="$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message')"
+            case "$notes" in
+              *"was not acquired by Runner"*) starved=$((starved + 1)) ;;
+            esac
+          done
+          echo "run $RUN_ID attempt $ATTEMPT: $starved job(s) never got a runner, $own job(s) failed on their own"
+          if [ "$starved" -gt 0 ] && [ "$own" -eq 0 ]; then
+            gh run rerun "$RUN_ID" --repo "$REPO" --failed
+            echo "asked for attempt $((ATTEMPT + 1))"
+          else
+            echo "nothing to rerun"
+          fi
